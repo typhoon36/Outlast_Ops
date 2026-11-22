@@ -1,3 +1,3 @@
-# [Unity 3D] Story Fps Portfolio
+# [Unity 3D] Fps Portfolio
 
-07-20 ~
+08 / 20 ~ 11 
