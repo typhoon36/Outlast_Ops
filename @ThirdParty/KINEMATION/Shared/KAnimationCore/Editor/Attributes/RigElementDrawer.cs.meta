@@ -1,9 +1,0 @@
-fileFormatVersion: 2
-guid: 8de53271a60e4843b40829a26b606311
-AssetOrigin:
-  serializedVersion: 1
-  productId: 311410
-  packageName: Tactical FPS Animations
-  packageVersion: 3.1.1
-  assetPath: Assets/@ThirdParty/KINEMATION/Shared/KAnimationCore/Editor/Attributes/RigElementDrawer.cs
-  uploadId: 952492

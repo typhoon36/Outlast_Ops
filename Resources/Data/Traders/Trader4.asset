@@ -1,0 +1,140 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17bb8719ab00a6144b92f77ee7fa34fc, type: 3}
+  m_Name: Trader4
+  m_EditorClassIdentifier: Assembly-CSharp::TraderData
+  traderId: 4
+  traderName: "\uB8E8\uCE74"
+  traderDescription: "\uC9C0\uC5ED : \uD56D\uAD6C\n\uD56D\uAD6C \uAD6C\uC5ED\uC73C\uB85C \uC774\uC5B4\uC9C4 \uAC80\uBB38\uC18C\uB4E4 \uC911 \uD55C \uACF3\uC5D0 \uBC30\uCE58\uB418\uC5B4\uC788\uB294 \uC911\uC559\uD3C9\uD654\uC720\uC9C0\uAD70 \uBCF4\uAE09 \uC7A5\uAD50\uC785\uB2C8\uB2E4.\n\uC774 \uADF8\uB8F9\uC740 \uC0AC\uAC74 \uCD08\uAE30\uBD80\uD130 \uC5B4\uB5A4 \uAD70\uC218\uD488\uC774\uAC74 \uC0AC\uB4E4\uC600\uC2B5\uB2C8\uB2E4."
+  preferredCurrency: 2
+  traderIcon: {fileID: 21300000, guid: 31800bdc39be1ab4fb4f21917f20424a, type: 3}
+  stockItemIds: 
+  availableQuestIds: 0f000000100000001100000012000000130000001400000015000000160000001700000018000000i
+  stockEntries:
+  - itemId: 1
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 2001
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 2002
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 2003
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 2004
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 2005
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 2006
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 2007
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 2008
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 2009
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 4001
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 4002
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 4003
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 4004
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 6001
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 6002
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 6003
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 6004
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 6005
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 6006
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3008
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3009
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3010
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3011
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3015
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3016
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3017
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3018
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3019
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3020
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3021
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3022
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 3023
+    maxStock: -1
+    maxBuyLimit: -1
+  - itemId: 8012
+    maxStock: -1
+    maxBuyLimit: -1
+  buysAnyItem: 1
+  buyableItemTypes: 
+  isFence: 0
+  canRepair: 1
+  canInsure: 0
+  repairCostMultiplier: 1
+  repairQualityRatio: 1
+  canHeal: 0
+  healCostPerHp: 3
+  healCostLightBleed: 1500
+  healCostHeavyBleed: 3000
+  healCostFracture: 4000
+  healCostDestroyed: 8000
+  insuranceRate: 0.15
+  insuranceReturnDelaySec: 0
+  insuranceMailboxExpireSec: 0

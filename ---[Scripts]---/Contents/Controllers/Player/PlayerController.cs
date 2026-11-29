@@ -1,0 +1,658 @@
+using System.Collections.Generic;
+using KINEMATION.KShooterCore.Runtime;
+using KINEMATION.KShooterCore.Runtime.Camera;
+using KINEMATION.KShooterCore.Runtime.Character;
+using KINEMATION.KShooterCore.Runtime.Weapon;
+using KINEMATION.Shared.KAnimationCore.Runtime.Core;
+using Scripts.Contents.Controllers.Player.Animation;
+using Scripts.Contents.Controllers.Player.Weapon;
+using Scripts.Utils;
+using UnityEngine;
+
+
+namespace Scripts.Controller.Player
+{
+
+    [AddComponentMenu("Scripts/Player/Player Controller")]
+    public class PlayerController : KShooterCharacter
+    {
+        [Header("Sub-controllers")]
+        [SerializeField] protected PlayerLook _look;
+        [SerializeField] protected PlayerMotor _motor;
+        [SerializeField] protected PlayerInputHandler _input;
+
+        [Header("Weapons")]
+        [SerializeField] protected GameObject[] weaponPrefabs;
+
+        [Header("Animation")]
+        [SerializeField] protected IKMotion aimIkMotion;
+        [SerializeField] protected IKMotion fireModeIkMotion;
+
+        [Header("Sounds")]
+        [SerializeField] protected AudioClip quickDrawSound;
+        [SerializeField] protected AudioClip quickHolsterSound;
+
+        [Header("Interaction")]
+        [SerializeField, Min(0f)] protected float _interactDistance = 3f;
+        [SerializeField, Min(0f)] protected float _interactNearRadius = 0.35f;
+        [SerializeField, Min(0f)] protected float _multiOptionCloseDistance = 1.2f;
+
+        protected WeaponSettings _weaponSettings;
+        protected List<WeaponController> _weapons;
+        protected int _activeWeaponIndex;
+
+
+        protected int _quickDrawWeaponIndex;
+        protected bool _quickDrawPistol;
+        protected bool _isAiming;
+
+        protected Animator _animator;
+        protected AudioSource _audioSource;
+        protected PlayerProceduralAnimation _proceduralAnimation;
+        protected FPSCameraAnimator _fpsCamera;
+
+        protected bool _hasActiveAction;
+        protected bool _pendingReload;
+
+        public Define.State State = Define.State.Idle;
+        public IReadOnlyList<WeaponController> Weapons => _weapons;
+
+        public int ActiveWeaponIndex => _activeWeaponIndex;
+
+        #region Events
+        // 무기
+        public static event System.Action<int> OnActiveWeaponChanged;
+
+        //상호작용 events
+        public static event System.Action<float> OnInteractProgress;
+        public static event System.Action OnInteractCanceled;
+        public static event System.Action<bool> OnInteractNear;
+        public static event System.Action<string, string> OnInteractFocusSingle;
+        public static event System.Action<IReadOnlyList<string>, int> OnInteractFocusMulti;
+        public static event System.Action OnInteractUnfocus;
+        #endregion
+
+        public void OnActionStarted()
+        {
+            _hasActiveAction = true;
+            _motor.SetSprintWanted(false);
+        }
+
+        public void OnActionEnded()
+        {
+            _hasActiveAction = false;
+
+            if (_pendingReload)
+            {
+                _pendingReload = false;
+                GetActiveWeapon().ReloadWeapon();
+            }
+
+        }
+
+        public override KShooterWeapon GetActiveShooterWeapon()
+        {
+            return GetActiveWeapon();
+        }
+
+        public WeaponController GetActiveWeapon()
+        {
+            if (_weapons == null || _weapons.Count == 0) return null;
+            return _weapons[_activeWeaponIndex];
+        }
+
+        public WeaponController GetPrimaryWeapon()
+        {
+            return _quickDrawPistol ? _weapons[_quickDrawWeaponIndex] : GetActiveWeapon();
+        }
+
+        void Start()
+        {
+            Application.targetFrameRate = 120;
+
+            State = Define.State.Idle;
+
+            _proceduralAnimation = GetComponent<PlayerProceduralAnimation>();
+            _audioSource = GetComponent<AudioSource>();
+            _animator = GetComponentInChildren<Animator>();
+            _fpsCamera = GetComponentInChildren<FPSCameraAnimator>();
+
+            _weapons = new List<WeaponController>();
+            var bones = _proceduralAnimation.bones;
+
+            foreach (var prefab in weaponPrefabs)
+            {
+                var weapon = Instantiate(prefab, bones.ikHandGun).GetComponentInChildren<WeaponController>();
+                weapon.Initialize(gameObject, bones.rightHand);
+                weapon.HideWeapon();
+
+                _weapons.Add(weapon);
+            }
+
+            EquipWeapon();
+        }
+        // 메뉴(ESC)가 열려 있는지. UIManager가 팝업을 열고 닫을 때 isPopups를 갱신하고,
+        // 설정 창을 메뉴 위에 띄워도 메뉴는 열린 상태로 유지된다. 씬이 바뀌면 팝업 정리로 false가 된다.
+        bool InputBlockedByMenu =>
+            Managers.Game.isPopups != null
+            && Managers.Game.isPopups.TryGetValue(Define.Popup.Menu, out bool menuOpen)
+            && menuOpen;
+
+        void Update()
+        {
+            // 메뉴가 열려 있어도 월드 시간은 계속 흐른다 (Time.timeScale로 멈추지 않음. 멀티플레이 대비).
+            // 대신 플레이어의 조작 입력만 막는다. 인벤토리와 달리 메뉴는 이동/조준/사격/상호작용을 모두 막는다.
+            bool menuOpen = InputBlockedByMenu;
+            if (menuOpen) BlockInputForMenu();
+
+            UpdateAiming();
+            UpdateAimPoint();
+            UpdateCurveAnimIntensity(_weaponSettings.idleIntensity, FpsUtil.anim_IdleIntensity);
+            UpdateCurveAnimIntensity(_weaponSettings.walkIntensity, FpsUtil.anim_WalkIntensity);
+
+            //카메라
+            _look.UpdateFreeLook(!menuOpen && _input.FreeLookHeld);
+            if (!Managers.Cursor.IsCursorFree)
+            {
+                _look.UpdateLook(_input.LookInput);
+            }
+            _look.UpdateLean(menuOpen ? 0f : _input.LeanInput);
+            _look.SyncCameraLook();
+
+            //움직임
+            _motor.SetSprintWanted(!menuOpen && _input.SprintHeld);
+            _motor.UpdateMove(menuOpen ? Vector2.zero : _input.MoveInput);
+
+            //총기
+            if (!Managers.Cursor.IsCursorFree)
+            {
+                HandleFiring();
+            }
+
+            if (!menuOpen)
+            {
+                HandleOneShotActions();
+                HandleInteraction();
+
+                //퀵슬롯
+                HandleQuickSlotHotkeys();
+            }
+        }
+
+        // 메뉴가 열려 있는 동안: 사격 중지, 진행 중인 홀드 상호작용 취소,
+        // 눌려 있던 입력을 비워서 메뉴를 닫을 때 한꺼번에 실행되지 않게 한다.
+        void BlockInputForMenu()
+        {
+            var weapon = GetPrimaryWeapon();
+            if (weapon != null && weapon.IsFiring) weapon.StopFiring();
+
+            if (_durationTarget != null) CancelDurationInteract();
+
+            _input.ConsumeFire();
+            _input.ConsumeReload();
+            _input.ConsumeJump();
+            _input.ConsumeCrouch();
+            _input.ConsumeInteract();
+            _input.ConsumeQuickDraw();
+            _input.ConsumeInspect();
+            _input.ConsumeMagCheck();
+            _input.ConsumeChangeFireMode();
+            _input.ConsumeToggleAttachment();
+            _input.ConsumeHotkey();
+        }
+
+        void UpdateAiming()
+        {
+            bool wasAiming = _isAiming;
+            _isAiming = _input.ADSHeld && !InputBlockedByMenu;
+
+            float aimingSpeed = GetPrimaryWeapon().AimingSpeed * (_isAiming ? 1f : -1f);
+            _proceduralAnimation.aimWeight =
+                Mathf.Clamp01(_proceduralAnimation.aimWeight + Time.deltaTime * aimingSpeed);
+
+            if (_isAiming == wasAiming) return;
+
+            GetPrimaryWeapon().OnAiming(_isAiming);
+            _proceduralAnimation.PlayIkMotion(aimIkMotion);
+            _look.SetAimFov(_isAiming, GetPrimaryWeapon().tacWeaponSettings.aimFov);
+        }
+
+        void UpdateAimPoint()
+        {
+            Transform aimPoint = GetPrimaryWeapon().GetAimPoint();
+            KTransform aimTransform = KTransform.Identity;
+
+            if (aimPoint != null)
+            {
+                aimTransform = new KTransform(GetPrimaryWeapon().transform);
+                aimTransform = aimTransform.GetRelativeTransform(new KTransform(aimPoint), false);
+                aimTransform.position *= -1f;
+            }
+
+            _proceduralAnimation.UpdateAimPoint(aimTransform);
+        }
+
+        void UpdateCurveAnimIntensity(CurveAnimIntensity intensity, AnimStateName stateName)
+        {
+            float value = _animator.GetFloat(stateName._hash);
+            float target = GetActiveWeapon().IsFiring ? intensity._fire : intensity._stand;
+            target = Mathf.Lerp(target, intensity._aim, _proceduralAnimation.aimWeight);
+            _animator.SetFloat(stateName._hash, KMath.FloatInterp(value, target, 8f, Time.deltaTime));
+        }
+
+        void HandleFiring()
+        {
+            var weapon = GetPrimaryWeapon();
+
+            if (_hasActiveAction)
+            {
+                if (weapon.IsFiring) weapon.StopFiring();
+                return;
+            }
+
+            if (_input.FireHeld && !weapon.IsFiring) weapon.StartFiring();
+            else if (!_input.FireHeld && weapon.IsFiring) weapon.StopFiring();
+        }
+
+
+        void HandleOneShotActions()
+        {
+            bool blocked = _hasActiveAction || _quickDrawPistol;
+
+            if (_input.ReloadPressed)
+            {
+                _input.ConsumeReload();
+                if (!blocked)
+                {
+                    _pendingReload = true;
+                    GetActiveWeapon().Reload();
+                }
+            }
+
+            if (_input.InspectPressed)
+            {
+                _input.ConsumeInspect();
+                if (!blocked) GetActiveWeapon().Inspect();
+            }
+
+            if (_input.MagCheckPressed)
+            {
+                _input.ConsumeMagCheck();
+                if (!blocked) GetActiveWeapon().DoMagCheck();
+            }
+
+            if (_input.QuickDrawPressed)
+            {
+                _input.ConsumeQuickDraw();
+                OnQuickPistolDraw();
+            }
+
+            if (_input.JumpPressed)
+            {
+                _input.ConsumeJump();
+                if (!Managers.Cursor.IsCursorFree) _motor.TryJump();   // 인벤토리 등이 열려 있으면 무시
+            }
+
+            if (_input.CrouchPressed)
+            {
+                _input.ConsumeCrouch();
+                if (!Managers.Cursor.IsCursorFree) _motor.ToggleCrouch();
+            }
+
+            if (_input.ChangeFireModePressed)
+            {
+                _input.ConsumeChangeFireMode();
+                OnChangeFireMode();
+            }
+
+            if (_input.ToggleAttachmentPressed)
+            {
+                _input.ConsumeToggleAttachment();
+                OnToggleAttachment();
+            }
+        }
+
+
+
+
+        protected void EquipWeapon(bool playDraw = true)
+        {
+            Transform weaponTransform = GetActiveWeapon().GetWeaponRoot();
+            weaponTransform.parent = _proceduralAnimation.bones.ikHandGun;
+            weaponTransform.localPosition = Vector3.zero;
+            weaponTransform.localRotation = Quaternion.identity;
+
+            _weaponSettings = GetActiveWeapon().tacWeaponSettings;
+            _proceduralAnimation.UpdateAnimationSettings(GetActiveWeapon());
+
+            GetActiveWeapon().Draw(playDraw, true, playDraw ? 0.03f : -1f);
+
+
+            OnActiveWeaponChanged?.Invoke(_activeWeaponIndex);
+        }
+
+
+        protected void ChangeWeapon(int direction)
+        {
+            GetActiveWeapon().HideWeapon();
+
+            _activeWeaponIndex += direction;
+            if (_activeWeaponIndex < 0) _activeWeaponIndex = _weapons.Count - 1;
+            if (_activeWeaponIndex > _weapons.Count - 1) _activeWeaponIndex = 0;
+
+            EquipWeapon(direction > 0);
+            GetActiveWeapon().RestoreWeaponVisibility();
+        }
+
+
+        public void OnChangeWeapon(int direction)
+        {
+            if (_hasActiveAction || _quickDrawPistol) return;
+            ChangeWeapon(direction);
+        }
+
+
+        public void OnSelectWeapon(int index)
+        {
+            if (_hasActiveAction || _quickDrawPistol) return;
+            if (_weapons == null || index < 0 || index >= _weapons.Count) return;
+            if (index == _activeWeaponIndex) return;
+
+            GetActiveWeapon().HideWeapon();
+            _activeWeaponIndex = index;
+            EquipWeapon(true);
+            GetActiveWeapon().RestoreWeaponVisibility();
+        }
+
+        // 인벤토리 UI(UI_WeaponSlot)에서 무기를 장착했을 때 호출.
+        // weaponPrefabs로 미리 스폰해둔 _weapons 중 같은 WeaponItemId를 가진 항목을 찾아
+        // 실제 활성 무기로 전환한다(=1인칭에 들리고, 3인칭에서도 같은 오브젝트이므로 자동으로 동기화됨).
+        public bool SelectWeaponByItemId(int weaponItemId)
+        {
+            if (_weapons == null) return false;
+
+            int index = _weapons.FindIndex(w => w.IsNull() == false && w.WeaponItemId == weaponItemId);
+            if (index < 0) return false;
+
+            if (index == _activeWeaponIndex) return true;
+
+            OnSelectWeapon(index);
+            return _activeWeaponIndex == index;
+        }
+
+        public void OnChangeFireMode()
+        {
+            if (_hasActiveAction || _quickDrawPistol) return;
+
+            var prevFireMode = GetActiveWeapon().FireMode;
+            GetActiveWeapon().ChangeFireMode();
+
+            if (GetActiveWeapon().FireMode != prevFireMode) _proceduralAnimation.PlayIkMotion(fireModeIkMotion);
+        }
+
+        public void OnToggleAttachment()
+        {
+            if (_hasActiveAction || _quickDrawPistol) return;
+            GetActiveWeapon().ToggleAttachment();
+        }
+
+        void OnQuickPistolDraw()
+        {
+            if (_hasActiveAction && !_quickDrawPistol) return;
+            if (GetActiveWeapon().tacWeaponSettings._isOneHanded) return;
+
+            if (!_quickDrawPistol)
+            {
+                _quickDrawWeaponIndex = FindHolsteredPistolIndex();
+
+                if (_quickDrawWeaponIndex < 0)
+                {
+                    Managers.UI.MakeSubItem<UI_Guide>().SetInfo("권총이 없습니다.", Color.red);
+                    return;
+                }
+
+                _quickDrawPistol = true;
+
+
+                GetPrimaryWeapon().Draw(false, false, 0.2f);
+
+
+                _proceduralAnimation.UpdateRightHandPose(GetPrimaryWeapon().gunRightHandPose);
+
+                Transform weaponTransform = GetPrimaryWeapon().GetWeaponRoot();
+                weaponTransform.parent = _proceduralAnimation.bones.ikHandGun.parent;
+                weaponTransform.localPosition = Vector3.zero;
+                weaponTransform.localRotation = Quaternion.identity;
+            }
+            else
+            {
+                GetPrimaryWeapon().Holster(false, 0.35f);
+                GetActiveWeapon().Draw(false);
+                _quickDrawPistol = false;
+                _quickDrawWeaponIndex = -1;
+            }
+
+            if (_audioSource != null)
+            {
+                _audioSource.PlayOneShot(_quickDrawPistol ? quickDrawSound : quickHolsterSound);
+            }
+
+            _animator.SetBool(FpsUtil.anim_UseQuickDraw._hash, _quickDrawPistol);
+        }
+
+
+        // 권총집(Managers.Game.PistolWeapon)에 실제로 장착된 권총만 빠르게 뽑을 수 있다.
+        // 권총집이 비어 있으면 -1.
+        int FindHolsteredPistolIndex()
+        {
+            WeaponItemData holstered = Managers.Game.PistolWeapon;
+
+            if (holstered == null || holstered.IsNull()) return -1;
+
+            for (int i = 0; i < _weapons.Count; i++)
+            {
+                if (i == _activeWeaponIndex) continue;
+
+                var weapon = _weapons[i];
+
+                if (weapon.IsNull() == false && weapon.IsOneHanded && weapon.WeaponItemId == holstered.id)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+
+
+        IInteractable _durationTarget;
+        float _durationTimer;
+
+
+        object _multiOptionTarget;
+        int _selectedOptionIndex;
+        bool _wasFocused;
+
+        // 살아있는 몬스터는 상호작용 대상이 아니다("확인 / 시체" 문구 및 루팅 차단).
+        static IInteractable FindInteractable(Collider col)
+        {
+            IInteractable target = col.GetComponentInParent<IInteractable>();
+            if (target is Scripts.Contents.Controllers.Monster.MonsterHealth mh && !mh.IsDead)
+                return null;
+            return target;
+        }
+
+        protected virtual void HandleInteraction()
+        {
+            if (_input == null || _fpsCamera == null) return;
+
+            Vector3 origin = _fpsCamera.transform.position;
+            Vector3 direction = _fpsCamera.transform.forward;
+
+
+            bool isNear = Physics.SphereCast(origin, _interactNearRadius, direction, out RaycastHit nearHit, _interactDistance)
+                               && (FindInteractable(nearHit.collider) != null
+                                   || nearHit.collider.GetComponentInParent<IInteractOptions>() != null);
+            OnInteractNear?.Invoke(isNear);
+
+
+            IInteractable currentTarget = null;
+            IInteractDuration currentDuration = null;
+            IInteractOptions currentOptions = null;
+
+            if (Physics.Raycast(origin, direction, out RaycastHit hit, _interactDistance))
+            {
+                currentTarget = FindInteractable(hit.collider);
+                currentOptions = hit.collider.GetComponentInParent<IInteractOptions>();
+
+                if (currentTarget != null)
+                    currentDuration = hit.collider.GetComponentInParent<IInteractDuration>();
+            }
+
+            IReadOnlyList<InteractOptionData> options = currentOptions?.GetInteractOptions(gameObject);
+            bool hasOptionsData = options != null && options.Count > 0;
+            bool isCloseEnoughForMenu = hasOptionsData && hit.distance <= _multiOptionCloseDistance;
+            bool isFocused = currentTarget != null || hasOptionsData;
+
+            if (isCloseEnoughForMenu)
+            {
+                HandleMultiOptionFocus(currentOptions, options);
+            }
+            else
+            {
+                _multiOptionTarget = null;
+                _selectedOptionIndex = 0;
+
+                if (hasOptionsData)
+                {
+                    OnInteractFocusSingle?.Invoke(options[0].Label, null);
+
+                    if (_input.InteractPressed)
+                    {
+                        _input.ConsumeInteract();
+                        options[0].Execute?.Invoke(gameObject);
+                    }
+                }
+                else if (currentTarget != null)
+                {
+                    var label = hit.collider.GetComponentInParent<IInteractLabel>();
+                    string verb = label?.InteractionVerb ?? Loc.Get("상호작용");
+                    string targetName = label?.InteractionTargetName;
+                    OnInteractFocusSingle?.Invoke(verb, targetName);
+                }
+
+
+                if (_input.InteractPressed)
+                {
+                    _input.ConsumeInteract();
+
+                    if (currentTarget != null && currentDuration == null && !hasOptionsData)
+                    {
+                        currentTarget.Interact(gameObject);
+                    }
+                }
+
+
+                if (currentTarget != null && currentDuration != null)
+                {
+                    bool sameTargetAsBefore = ReferenceEquals(currentTarget, _durationTarget);
+
+                    if (_input.InteractHeld)
+                    {
+                        if (!sameTargetAsBefore)
+                        {
+                            _durationTarget = currentTarget;
+                            _durationTimer = 0f;
+                        }
+
+                        _durationTimer += Time.deltaTime;
+                        float duration = Mathf.Max(0.01f, currentDuration.InteractDuration);
+                        OnInteractProgress?.Invoke(Mathf.Clamp01(_durationTimer / duration));
+
+                        if (_durationTimer >= duration)
+                        {
+                            currentTarget.Interact(gameObject);
+                            CancelDurationInteract();
+                        }
+                    }
+                    else
+                    {
+                        if (sameTargetAsBefore && _durationTimer > 0f) CancelDurationInteract();
+                    }
+                }
+                else if (_durationTarget != null)
+                {
+
+                    CancelDurationInteract();
+                }
+            }
+
+            if (!isFocused && _wasFocused)
+                OnInteractUnfocus?.Invoke();
+
+            _wasFocused = isFocused;
+        }
+
+        //
+        void HandleMultiOptionFocus(IInteractOptions ownerRef, IReadOnlyList<InteractOptionData> options)
+        {
+            if (!ReferenceEquals(_multiOptionTarget, ownerRef))
+            {
+                _multiOptionTarget = ownerRef;
+                _selectedOptionIndex = 0;
+            }
+
+            float scroll = _input.InteractScrollInput;
+            if (scroll > 0.01f)
+                _selectedOptionIndex = (_selectedOptionIndex - 1 + options.Count) % options.Count;
+            else if (scroll < -0.01f)
+                _selectedOptionIndex = (_selectedOptionIndex + 1) % options.Count;
+
+            _selectedOptionIndex = Mathf.Clamp(_selectedOptionIndex, 0, options.Count - 1);
+
+            var labels = new string[options.Count];
+
+            for (int i = 0; i < options.Count; i++)
+                labels[i] = options[i].Label;
+
+            OnInteractFocusMulti?.Invoke(labels, _selectedOptionIndex);
+
+            if (_input.InteractPressed)
+            {
+                _input.ConsumeInteract();
+                options[_selectedOptionIndex].Execute?.Invoke(gameObject);
+            }
+        }
+
+
+        //퀵슬롯
+        void HandleQuickSlotHotkeys()
+        {
+            if (_input == null) return;
+
+            int pressed = _input.HotkeyPressedIndex;
+            if (pressed < 0) return;
+
+            _input.ConsumeHotkey();
+
+            int weaponIndex = pressed - 1;
+            if (_weapons != null && weaponIndex >= 0 && weaponIndex < _weapons.Count)
+            {
+                OnSelectWeapon(weaponIndex);
+                return;
+            }
+
+            if (Managers.Game._playScene != null)
+                Managers.Game._playScene.UseQuickSlotItem(pressed);
+        }
+
+        //상호작용 취소
+        void CancelDurationInteract()
+        {
+            _durationTarget = null;
+            _durationTimer = 0f;
+            OnInteractCanceled?.Invoke();
+        }
+    }
+}

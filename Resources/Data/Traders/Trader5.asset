@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 17bb8719ab00a6144b92f77ee7fa34fc, type: 3}
+  m_Name: Trader5
+  m_EditorClassIdentifier: Assembly-CSharp::TraderData
+  traderId: 5
+  traderName: "\uD558\uB8EC"
+  traderDescription: "\uC9C0\uC5ED : \uC9C0\uC5ED \uC804\uC5ED\uC5D0 \uD37C\uC9C4 \uAC70\uB798\uC18C \uB124\uD2B8\uC6CC\uD06C\n\uC775\uBA85\uC73C\uB85C \uBB3C\uAC74\uC744 \uC0AC\uACE0\uD30C\uB294 \uAC70\uB798\uC18C\uB97C \uC138\uC6B0\uAE30 \uC2DC\uC791\uD588\uC2B5\uB2C8\uB2E4.\r\n\uC2E0\uC6D0\uC744 \uC228\uAE34 \uCC44\uB85C\uB3C4 \uADF8\uB294 \uC804\uC5ED\uC5D0\uC11C \uD65C\uB3D9\uD558\uB294 \uC870\uC9C1\uB41C \uBC00\uC218 \uB124\uD2B8\uC6CC\uD06C\uB97C \uAD6C\uCD95\uD558\uB294\uB370 \uC131\uACF5\uD558\uC600\uC2B5\uB2C8\uB2E4. "
+  preferredCurrency: 0
+  traderIcon: {fileID: 21300000, guid: f02c4203e5a79c84f8967effca8d149d, type: 3}
+  stockItemIds: 
+  availableQuestIds: 
+  stockEntries: []
+  buysAnyItem: 1
+  buyableItemTypes: 01000000020000000300000004000000050000000700000006000000i
+  isFence: 1
+  fenceMinOfferCount: 6
+  fenceMaxOfferCount: 10
+  fenceMinCondition: 0.25
+  fenceMaxCondition: 0.85
+  canRepair: 0
+  canInsure: 0
+  repairCostMultiplier: 0.5
+  repairQualityRatio: 0
+  canHeal: 0
+  healCostPerHp: 0
+  healCostLightBleed: 1500
+  healCostHeavyBleed: 3000
+  healCostFracture: 4000
+  healCostDestroyed: 8000
+  insuranceRate: 0
+  insuranceReturnDelaySec: 0
+  insuranceMailboxExpireSec: 0
