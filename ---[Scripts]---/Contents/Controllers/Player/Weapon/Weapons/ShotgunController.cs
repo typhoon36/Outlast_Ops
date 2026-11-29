@@ -1,0 +1,67 @@
+using UnityEngine;
+using Scripts.Utils;
+
+namespace Scripts.Contents.Controllers.Player.Weapon
+{
+    // 버그 수정: 기존엔 _activeAmmo/tacWeaponSettings.ammoCapacity(구식 API)만 갱신하고
+    // base Fire()가 요구하는 chamberedRound/loadedMagazine은 절대 채워지지 않아 발사 자체가 불가능했음.
+    // -> 산탄총 튜브 탄창을 "탈부착 안 되는 내장 MagazineItemData"로 모델링해서
+    //    base 클래스의 잼/내구도/소음/챔버링 파이프라인을 그대로 재사용하도록 수정.
+    [AddComponentMenu("FPS/Cotents/Shotgun")]
+    public class ShotgunController : WeaponController
+    {
+        // 튜브 탄창(탈부착 불가) 표현용 내부 전용 인스턴스. 인벤토리에서 오는 게 아니라
+        // 이 무기에 고정으로 붙어있고, 낱개 산탄만 인벤토리에서 채워 넣는다.
+        protected MagazineItemData tubeMagazine;
+
+        public override void Initialize(GameObject owner, Transform rightHand)
+        {
+            base.Initialize(owner, rightHand);
+
+            WeaponItemData weaponData = Managers.Game.CurrentWeapon;
+            if (weaponData == null || weaponData.IsNull()) return;
+
+            tubeMagazine = new MagazineItemData
+            {
+                caliber = weaponData.caliber,
+                capacity = tacWeaponSettings.ammoCapacity, // 시트 balance값 재사용 (예: 8발 튜브)
+            };
+            AttachMagazine(tubeMagazine); // 약실 비어있으므로 이 시점엔 챔버링 안 됨 - 정상
+        }
+
+        public override void Reload()
+        {
+            // 이미 꽉 차있고 잼도 아니면 재장전 불필요 (base와 동일 기준으로 통일)
+            if (!_isJammed && loadedMagazine != null && loadedMagazine.IsFull && chamberedRound != null) return;
+
+            bool isEmpty = GetActiveAmmo() == 0;
+
+            PlayCharacterWeaponAnimation(isEmpty
+                ? FpsUtil.anim_ReloadStartEmpty._hash
+                : FpsUtil.anim_ReloadStart._hash);
+
+            PlaySound(isEmpty ? tacWeaponSettings.reloadEmptySound : tacWeaponSettings.reloadTacSound);
+        }
+
+        // 실제 급탄은 여기서 처리 (애니메이션 이벤트/액션 종료 시 PlayerController가 호출).
+        // 인벤토리의 낱개 산탄(caliber 일치)을 튜브 탄창에 채우고, 약실이 비어있으면 1발 챔버링까지 수행.
+        public override void ReloadWeapon()
+        {
+            if (tubeMagazine == null) return;
+
+            int need = tubeMagazine.capacity - tubeMagazine.currentAmmoCount;
+            if (need > 0)
+            {
+                Managers.Game.LoadMagazine(tubeMagazine, tubeMagazine.caliber, need);
+            }
+
+            ChamberNextRound();
+
+            bool isFull = tubeMagazine.IsFull;
+            PlayCharacterWeaponAnimation(isFull ? FpsUtil.anim_ReloadEnd._hash : FpsUtil.anim_ReloadLoop._hash);
+            PlaySound(isFull ? tacWeaponSettings.reloadEndSound : tacWeaponSettings.reloadLoopSound);
+
+            _isJammed = false; // 방어적 해제 (base ReloadWeapon()과 동일한 관례)
+        }
+    }
+}

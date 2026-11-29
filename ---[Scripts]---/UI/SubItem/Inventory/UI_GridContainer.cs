@@ -1,0 +1,506 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+
+/*
+ * File: UI_GridContainer.cs
+ *  Desc :그리드 기반 인벤토리 컨테이너
+ *  
+ *  [Memo]
+ *  책임: 셀 단위 점유 상태 관리, UI 셀(빈 슬롯) 생성/갱신, UI_GridItem의 배치/제거
+ *  설계 포인트: 좌표계는 RectTransform anchor(0,1)=좌상단, _occupied는 [col,row] 인덱싱
+ */
+public class UI_GridContainer : MonoBehaviour, IDropHandler
+{
+    [Header("Grid Config")]
+    [SerializeField] int _cols = 10;
+    [SerializeField] int _rows = 4;
+    [SerializeField] float _cellSize = 64f;
+    [SerializeField] float _cellSpacing = 2f;
+
+    [Header("Prefabs")]
+    [SerializeField] GameObject _cellImagePrefab;   // 빈 슬롯(비주얼) 프리팹. 로컬 좌표(anchor 0,1)로 배치됨
+    [SerializeField] UI_GridItem _gridItemPrefab;   // 격자에 놓일 아이템 뷰 프리팹. Init 이후 크기/위치가 결정됨
+
+    [Header("Anchor (조끼/배낭/파우치 자체를 그리드 (0,0) 칸에 고정 표시)")]
+    // 장착된 장비(조끼/배낭/시큐어컨테이너) 아이콘이 자신의 내부 그리드
+    // 좌상단 칸을 차지하는 형태를 구현하기 위한 참조. 인스펙터에서 대응하는
+    // UI_ArmorSlot(예: RigGrid ↔ ArmorSlot_Vest)의 RectTransform을 직접 드래그해서 연결한다.
+    // 이 슬롯은 그리드의 자식이 아니라 별도 오브젝트로 존재하며, 장착 시에만 그리드
+    // 좌표계 위로 겹쳐 그려진다 (드롭 판정/컨텍스트 메뉴 등 기존 UI_ArmorSlot 로직 그대로 재사용).
+    [SerializeField] RectTransform _anchorVisual;
+    int _anchorW = 0;
+    int _anchorH = 0;
+
+    [Header("Drag Highlight Colors")]
+    [SerializeField] Color _highlightOk = new Color(0.2f, 0.8f, 0.2f, 0.35f);
+    [SerializeField] Color _highlightFail = new Color(0.8f, 0.2f, 0.2f, 0.35f);
+
+    // 점유 맵: [col, row] 순서. true면 해당 셀이 다른 아이템에 점유되어 있음
+    bool[,] _occupied;
+
+
+    // 배치된 아이템들의 메타: UI_GridItem -> top-left 셀 인덱스
+    // 삭제/이동 시 이 맵을 기준으로 기존 점유를 해제한다
+    internal readonly Dictionary<UI_GridItem, Vector2Int> _placed = new Dictionary<UI_GridItem, Vector2Int>();
+
+
+    readonly List<Image> _highlightCells = new List<Image>();
+
+
+    // 시각적 셀(Image) 캐시. 하이라이트/리셋 시 직접 접근
+    Image[,] _cellImages;
+
+    public static UI_GridItem DraggingItem { get; set; }
+
+    // 기존 구독자(InventoryService)는 무게 재계산용이라 item만 쓰지만, 시그니처 변경 시
+    // 구독부도 같이 고쳤음(현재 유일한 구독자라 회귀 범위 작음).
+    public static event System.Action<ItemData, UI_GridContainer> OnItemAddedGlobal;
+    public static event System.Action<ItemData> OnItemRemovedGlobal;
+
+    [SerializeField] bool IsCarriedByPlayer = false;//누가 들고있는지 
+    public static readonly List<UI_GridContainer> PlayerCarriedContainers = new List<UI_GridContainer>();
+    [SerializeField] bool isRiskContainer = false; // 미션 실패 시 내용물 손실 대상 (백팩에만 체크)
+    public static readonly List<UI_GridContainer> RiskContainers = new List<UI_GridContainer>();
+    [SerializeField] bool isSecureContainer = false; // 시큐어 컨테이너 - 사망해도 내용물이 절대 손실되지 않음
+                                                     // (타르코프의 알파/베타/감마 컨테이너 대응). isRiskContainer와
+                                                     // 동시에 켜면 안 되며, MissionManager는 이 목록을 아예 순회하지 않는다.
+    public static readonly List<UI_GridContainer> SecureContainers = new List<UI_GridContainer>();
+    public bool IsSecureContainer => isSecureContainer;
+    [SerializeField] bool restrictToQuestItems = false; // 켜면 ItemData.isQuestItem == true인 것만 배치 가능
+                                                        // (퀘스트 아이템 전용 인벤토리/창고 그리드용)
+    public bool RestrictToQuestItems => restrictToQuestItems;
+    [SerializeField] bool isLootSource = false; // 켜면 이 그리드에서 다른 컨테이너로 아이템이 나갈 때 FIR(Found in Raid) 플래그가 붙음
+                                                // (UI_InvenPopup의 _lootGrid 전용 - 월드 컨테이너/시체 루팅 시 열리는 그 하나의 패널에만 체크)
+    public bool IsLootSource => isLootSource;
+
+    // 퀘스트 아이템 전용 인벤토리 그리드들 (레이드용 QuestItemRaidGrid, 창고용 QuestItemStorageGrid 등).
+    // HandOverItem/FindItem 퀘스트 판정은 이 목록 + Managers.Game.QuestStorageItem 딕셔너리(닫혀있는 창고분)만 본다.
+    public static readonly List<UI_GridContainer> QuestItemContainers = new List<UI_GridContainer>();
+
+    void Awake()
+    {
+        // Awake 시점에 그리드(비주얼+내부 상태) 구성
+        BuildGrid();
+
+        if (isRiskContainer && isSecureContainer)
+            Debug.LogWarning($"[UI_GridContainer] '{name}': isRiskContainer와 isSecureContainer가 동시에 켜져 있습니다. " +
+                              "시큐어 컨테이너는 절대 손실되면 안 되므로 둘 중 하나만 선택하세요.");
+    }
+
+    void OnEnable()
+    {
+        if (IsCarriedByPlayer)
+        {
+            PlayerCarriedContainers.Add(this);
+        }
+
+        if (isRiskContainer)
+        {
+            RiskContainers.Add(this);
+        }
+
+        if (isSecureContainer)
+        {
+            SecureContainers.Add(this);
+        }
+
+        if (restrictToQuestItems)
+        {
+            QuestItemContainers.Add(this);
+        }
+    }
+
+    void OnDisable()
+    {
+        PlayerCarriedContainers.Remove(this);
+
+        RiskContainers.Remove(this);
+
+        SecureContainers.Remove(this);
+
+        QuestItemContainers.Remove(this);
+    }
+
+
+    /// <summary>
+    /// w x h 칸을 차지하는 아이템의 화면 크기(셀 크기 + 셀 간격 반영).
+    /// UI_GridItem이 회전할 때 루트 크기를 다시 맞추는 데도 쓴다.
+    /// </summary>
+    public Vector2 GetPixelSize(int w, int h)
+    {
+        return new Vector2(w * _cellSize + (w - 1) * _cellSpacing,
+                           h * _cellSize + (h - 1) * _cellSpacing);
+    }
+
+    void BuildGrid()
+    {
+        // 크기 변경이나 리빌드를 대비한 새 배열 할당
+        _occupied = new bool[_cols, _rows];
+        _cellImages = new Image[_cols, _rows];
+
+        RectTransform rt = GetComponent<RectTransform>();
+        float totalW = _cols * _cellSize + (_cols - 1) * _cellSpacing;
+        float totalH = _rows * _cellSize + (_rows - 1) * _cellSpacing;
+        // 0칸(장비 해제 상태)이면 (0-1)*spacing 으로 음수가 되어 레이아웃이 깨지므로 0으로 고정
+        totalW = Mathf.Max(0f, totalW);
+        totalH = Mathf.Max(0f, totalH);
+        rt.sizeDelta = new Vector2(totalW, totalH);
+
+        // [레이아웃 보고] 부모에 VerticalLayoutGroup 등이 있을 경우, 방금 계산한 실제
+        // 그리드 크기를 LayoutElement에도 반영해야 레이아웃 그룹이 이 값을 인식한다.
+        // sizeDelta만 바꾸면 다음 레이아웃 리빌드 때(예: 형제 오브젝트 활성/비활성 등으로
+        // VerticalLayoutGroup이 다시 계산할 때) 자기 자신의 preferredHeight가 없어서
+        // 0으로 눌려버릴 수 있다.
+        LayoutElement le = GetComponent<LayoutElement>();
+        if (le != null)
+        {
+            le.preferredWidth = totalW;
+            le.preferredHeight = totalH;
+        }
+        LayoutRebuilder.MarkLayoutForRebuild(rt);
+
+        // 비주얼 셀 프리팹 없으면 더 이상 할 필요 없음
+        if (_cellImagePrefab == null) return;
+        // 기존 자식(이전 빌드에서 생성한 셀들)을 전부 제거하고 재생성.
+        // [주의] _anchorVisual은 이 그리드의 "자식"으로 재부모화되어 겹쳐 그려질 수 있으므로
+        // (ApplyAnchor 참고), 여기서 함께 파괴되지 않도록 반드시 제외해야 한다.
+        // 이걸 빠뜨리면 장비 교체(Resize) 때마다 조끼/배낭 슬롯 오브젝트 자체가 파괴되어
+        // 다음 장착부터 앵커가 아예 표시되지 않는 버그가 생긴다.
+        foreach (Transform child in transform)
+        {
+            if (_anchorVisual != null && child == _anchorVisual) continue;
+            Destroy(child.gameObject);
+        }
+
+        for (int r = 0; r < _rows; r++)
+        {
+            for (int c = 0; c < _cols; c++)
+            {
+                GameObject cell = Instantiate(_cellImagePrefab, transform);
+                RectTransform crt = cell.GetComponent<RectTransform>();
+                crt.sizeDelta = new Vector2(_cellSize, _cellSize);
+                // anchor/pivot 모두 좌상단(0,1)으로 맞춰야 anchoredPosition이 셀의 좌상단이 된다
+                crt.anchorMin = crt.anchorMax = new Vector2(0, 1);
+                crt.pivot = new Vector2(0, 1);
+                crt.anchoredPosition = CellToLocal(c, r);
+                cell.name = $"Cell_{c}_{r}";
+
+                _cellImages[c, r] = cell.GetComponent<Image>();
+            }
+        }
+
+        // Resize()로 그리드가 재생성된 경우, 기존에 예약돼 있던 앵커 칸(_anchorW/_anchorH)을
+        // 새 크기 기준으로 다시 점유 처리 + 재배치한다. (SetAnchor를 다시 호출하지 않아도
+        // 리사이즈 이후 자동 복원되도록 필드에 크기를 남겨둔 것)
+        ApplyAnchor();
+    }
+
+    #region ── 앵커(조끼/배낭/파우치 자체 아이콘) ───────────────────────────────────────
+    // w,h: 장착된 장비 아이템 자신의 아이콘 크기(ItemData.gridWidth/gridHeight).
+    // 내부 수납 용량(containerCols/Rows)과는 별개의 값이다.
+    public void SetAnchor(int w, int h)
+    {
+        ClearAnchor(); // 이전 예약 해제 후 새 크기로 재적용 (장비 교체 시 크기가 달라질 수 있음)
+        _anchorW = w;
+        _anchorH = h;
+        ApplyAnchor();
+    }
+
+    public void ClearAnchor()
+    {
+        if (_anchorW > 0 && _anchorH > 0)
+        {
+            int w = Mathf.Min(_anchorW, _cols);
+            int h = Mathf.Min(_anchorH, _rows);
+            SetOccupied(0, 0, w, h, false);
+        }
+        _anchorW = 0;
+        _anchorH = 0;
+        if (_anchorVisual != null) _anchorVisual.gameObject.SetActive(false);
+    }
+
+    void ApplyAnchor()
+    {
+        if (_anchorVisual == null || _anchorW <= 0 || _anchorH <= 0) return;
+
+        int w = Mathf.Min(_anchorW, _cols);
+        int h = Mathf.Min(_anchorH, _rows);
+
+        // 좌상단 (0,0)부터 w×h 칸을 영구 점유 처리 -> 일반 아이템은 이 칸에 절대 배치되지 않음
+        // (CanPlace가 _occupied만 보므로 별도 분기 없이 기존 배치 로직이 그대로 막아준다)
+        SetOccupied(0, 0, w, h, true);
+
+        _anchorVisual.gameObject.SetActive(true);
+        _anchorVisual.SetParent(transform, false);
+        _anchorVisual.anchorMin = _anchorVisual.anchorMax = new Vector2(0, 1);
+        _anchorVisual.sizeDelta = new Vector2(w * _cellSize + (w - 1) * _cellSpacing,
+                                                h * _cellSize + (h - 1) * _cellSpacing);
+        _anchorVisual.anchoredPosition = CellToLocal(0, 0);
+        // 셀 배경 이미지들보다 위에 그려져야 드래그&드롭/클릭 판정을 앵커 슬롯이 가로챌 수 있다.
+        _anchorVisual.SetAsLastSibling();
+    }
+    #endregion
+
+    public bool TryAdd(ItemData item)
+    {
+        int w = item.gridWidth, h = item.gridHeight;
+        // 단순한 First-Fit 스캔: 위->아래, 좌->우 순서로 가능한 첫 위치에 배치
+        for (int r = 0; r <= _rows - h; r++)
+            for (int c = 0; c <= _cols - w; c++)
+                if (CanPlace(w, h, c, r, item: item))
+                    return AddItem(item, c, r);
+        return false;
+    }
+
+    public bool AddItem(ItemData item, int col, int row, bool rotated = false)
+    {
+        int w = rotated ? item.gridHeight : item.gridWidth;
+        int h = rotated ? item.gridWidth : item.gridHeight;
+        if (!CanPlace(w, h, col, row, item: item)) return false;
+
+        // 내부 점유 상태를 먼저 반영 (동기적인 상태 유지가 중요)
+        SetOccupied(col, row, w, h, true);
+
+        // 뷰 생성: 초기화 후 RectTransform을 정확한 셀 크기/위치로 설정
+        UI_GridItem gi = Instantiate(_gridItemPrefab, transform);
+        gi.Init(item, this);
+        gi.SetRotated(rotated);
+
+        RectTransform rt = gi.GetComponent<RectTransform>();
+        rt.anchorMin = rt.anchorMax = new Vector2(0, 1);
+        rt.pivot = new Vector2(0, 1);   // 프리팹 피벗이 (0.5,1)이라 좌상단으로 고정
+        rt.sizeDelta = GetPixelSize(w, h);
+        rt.anchoredPosition = CellToLocal(col, row);
+        rt.SetAsLastSibling(); // 시각적으로 위에 놓기
+
+        _placed[gi] = new Vector2Int(col, row);
+        OnItemAddedGlobal?.Invoke(item, this);
+        return true;
+    }
+
+
+
+    public void RemoveItem(UI_GridItem gi)
+    {
+        // 존재 확인 후 점유 해제 -> 맵에서 제거 -> 오브젝트 파괴
+        // 주의: 반드시 EffectiveWidth/EffectiveHeight(회전 반영)를 써야 한다. gi.Item.gridWidth/gridHeight는
+        // 회전 여부와 무관한 아이템 "원본" 크기라, 회전 배치된 아이템(예: 1x3 -> 회전 3x1)을 제거하면
+        // 엉뚱한 칸을 해제(다른 아이템과 겹침 허용)하고 실제 점유 칸 일부는 영구 점유로 남는 버그가 있었다.
+        if (!_placed.TryGetValue(gi, out Vector2Int pos)) return;
+        SetOccupied(pos.x, pos.y, gi.EffectiveWidth, gi.EffectiveHeight, false);
+        _placed.Remove(gi);
+        OnItemRemovedGlobal?.Invoke(gi.Item);
+        Destroy(gi.gameObject);
+    }
+
+
+    // ── 배치 가능 여부 ─────────────────────────────────────────────────────────
+    public bool CanPlace(int w, int h, int col, int row, UI_GridItem ignore = null, ItemData item = null)
+    {
+        if (restrictToQuestItems && item != null && item.isQuestItem == false) return false;
+        // 반대 방향 제약: 퀘스트 아이템은 전용 인벤토리(restrictToQuestItems=true)에만 들어갈 수 있음.
+        // 일반 가방/조끼에 섞여 들어가지 않게 막아서, 제출형 퀘스트 판정이 전용 인벤토리만 보면 되게 한다.
+        if (!restrictToQuestItems && item != null && item.isQuestItem) return false;
+
+        if (col < 0 || row < 0 || col + w > _cols || row + h > _rows) return false;
+        for (int r = row; r < row + h; r++)
+            for (int c = col; c < col + w; c++)
+            {
+                // 이동 중인(UI 드래그) 아이템의 기존 점유는 검사에서 제외한다
+                // -> 같은 컨테이너 내에서 자기 자신을 재배치할 때 필요
+                if (ignore != null && _placed.TryGetValue(ignore, out Vector2Int ipos) &&
+                    c >= ipos.x && c < ipos.x + ignore.EffectiveWidth &&
+                    r >= ipos.y && r < ipos.y + ignore.EffectiveHeight)
+                    continue;
+                if (_occupied[c, r]) return false;
+            }
+        return true;
+    }
+
+    // ── 드래그 오버 하이라이트 ─────────────────────────────────────────────────
+    public void ShowHighlight(int col, int row, int w, int h, bool canPlace)
+    {
+        ClearHighlight();
+        // 유효성에 따른 색상으로 영역을 칠함. ClearHighlight로 원상복구 가능
+        Color c = canPlace ? _highlightOk : _highlightFail;
+        for (int r = row; r < row + h && r < _rows; r++)
+            for (int cc = col; cc < col + w && cc < _cols; cc++)
+            {
+                Image img = _cellImages[cc, r];
+                if (img == null) continue;
+                img.color = c;
+                _highlightCells.Add(img);
+            }
+    }
+
+    public void ClearHighlight()
+    {
+        foreach (Image img in _highlightCells)
+            if (img != null) img.color = Color.white;
+        _highlightCells.Clear();
+    }
+
+    // ── IDropHandler — 드래그된 아이템을 이 컨테이너에 드롭 ────────────────────
+    public void OnDrop(PointerEventData eventData)
+    {
+        if (DraggingItem == null) return;
+        ClearHighlight();
+
+        // 커서가 아니라 드래그 중인 아이템의 좌상단 모서리 기준으로 칸을 정한다
+        Vector2Int cell = WorldToCell(DraggingItem.DragTopLeftScreen,
+                                      DraggingItem.EffectiveWidth, DraggingItem.EffectiveHeight);
+        TryPlaceDraggedItem(DraggingItem, cell);
+    }
+
+    /// <summary>
+    /// 드래그 아이템을 지정한 셀에 배치하고, 성공한 경우에만 원본 위치에서 제거한다.
+    /// </summary>
+    void TryPlaceDraggedItem(UI_GridItem draggedItem, Vector2Int cell)
+    {
+        ItemData item = draggedItem.Item;
+        int width = draggedItem.EffectiveWidth;
+        int height = draggedItem.EffectiveHeight;
+        if (!CanPlace(width, height, cell.x, cell.y, draggedItem, item)) return;
+
+        bool rotated = draggedItem.IsRotated;
+        UI_GridContainer source = draggedItem.Container;
+
+        // 기존 컨테이너에서 제거 후 이 컨테이너에 추가
+        if (source != null && source != this)
+        {
+            source.RemoveItem(draggedItem);
+        }
+        else if (source == this && _placed.TryGetValue(draggedItem, out Vector2Int oldPosition))
+        {
+            SetOccupied(oldPosition.x, oldPosition.y, width, height, false);
+            _placed.Remove(draggedItem);
+            Destroy(draggedItem.gameObject);
+        }
+
+        if (source != null && source.IsLootSource && !IsLootSource)
+            item.isFoundInRaid = true;
+
+        AddItem(item, cell.x, cell.y, rotated);
+
+        // 실패 시 DraggingItem을 유지해 UI_GridItem.OnEndDrag가 원위치로 복귀시킨다.
+        DraggingItem = null;
+    }
+
+    #region ── 유틸 ──────────────────────────────────────────────────────────────────
+    void SetOccupied(int col, int row, int w, int h, bool val)
+    {
+        // 경계 검사 포함하여 영역을 설정.
+        for (int r = row; r < row + h; r++)
+        {
+            for (int c = col; c < col + w; c++)
+            {
+                if (c < _cols && r < _rows)
+                    _occupied[c, r] = val;
+            }
+        }
+    }
+
+    // 로컬 좌표 계산 (anchorMin/Max = 0,1 → 좌상단 기준)
+    Vector2 CellToLocal(int col, int row)
+    {
+        // 로컬 좌표계(좌상단 기준)로 변환.
+
+        float x = col * (_cellSize + _cellSpacing);
+        float y = -row * (_cellSize + _cellSpacing);  // y는 아래로 갈수록 음수
+
+        return new Vector2(x, y);
+    }
+
+    // 이 그리드를 그리는 카메라 (Overlay 캔버스면 null)
+    Camera GetEventCamera()
+    {
+        Canvas c = GetComponentInParent<Canvas>();
+        if (c != null) c = c.rootCanvas;
+        return (c == null || c.renderMode == RenderMode.ScreenSpaceOverlay) ? null : c.worldCamera;
+    }
+
+    // 스크린 좌표 → 그리드 좌상단 기준 로컬 좌표(px, 오른쪽 +, 아래쪽 +).
+    // ScreenPointToLocal...의 결과는 "피벗 기준"이므로 rect로 좌상단 기준으로 보정한다.
+    Vector2 ScreenToGridLocal(Vector2 screenPos)
+    {
+        RectTransform rt = (RectTransform)transform;
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, screenPos, GetEventCamera(), out Vector2 local);
+        Rect r = rt.rect;
+        return new Vector2(local.x - r.xMin, r.yMax - local.y);
+    }
+
+    // 커서 위치가 속한 칸 (좌상단 칸을 정할 때가 아닌, 단순 조회용)
+    public Vector2Int WorldToCell(Vector2 screenPos)
+    {
+        Vector2 p = ScreenToGridLocal(screenPos);
+        float step = _cellSize + _cellSpacing;
+        int col = Mathf.Clamp(Mathf.FloorToInt(p.x / step), 0, Mathf.Max(0, _cols - 1));
+        int row = Mathf.Clamp(Mathf.FloorToInt(p.y / step), 0, Mathf.Max(0, _rows - 1));
+        return new Vector2Int(col, row);
+    }
+
+    // 디아블로식: 아이템 "좌상단 모서리"(스크린 좌표)에 가장 가까운 칸 경계로 스냅한다.
+    // w,h는 회전이 반영된 아이템 크기. 아이템이 그리드 밖으로 나가지 않게 클램프한다.
+    public Vector2Int WorldToCell(Vector2 itemTopLeftScreen, int w, int h)
+    {
+        Vector2 p = ScreenToGridLocal(itemTopLeftScreen);
+        float step = _cellSize + _cellSpacing;
+        int col = Mathf.Clamp(Mathf.RoundToInt(p.x / step), 0, Mathf.Max(0, _cols - w));
+        int row = Mathf.Clamp(Mathf.RoundToInt(p.y / step), 0, Mathf.Max(0, _rows - h));
+        return new Vector2Int(col, row);
+    }
+
+    // 현재 그리드 크기 조회
+    public int Cols => _cols;
+    public int Rows => _rows;
+    public void Resize(int cols, int rows)
+    {
+        ClearAll();
+
+        _cols = cols;
+        _rows = rows;
+
+        BuildGrid();
+    }
+
+    public UI_GridItem FindGridItem(ItemData item)
+    {
+        foreach (var kv in _placed)
+            if (kv.Key.Item == item) return kv.Key;
+        return null;
+    }
+
+    public float GetTotalWeight()
+    {
+        float sum = 0f;
+        foreach (var kv in _placed) sum += kv.Key.Item.weight;
+
+        return sum;
+    }
+
+    public UI_GridItem FindItemByPrdicate(System.Func<ItemData, bool> predicate)
+    {
+        foreach (var kv in _placed)
+        {
+            if (predicate(kv.Key.Item))
+                return kv.Key;
+        }
+
+        return null;
+    }
+
+    // 배치된 아이템 전체 조회 (무게 집계 등 외부 순회용)
+    public IEnumerable<UI_GridItem> GetPlacedItems()
+    {
+        return _placed.Keys;
+    }
+
+    public void ClearAll()
+    {
+        foreach (var gi in new List<UI_GridItem>(_placed.Keys))
+            RemoveItem(gi);
+    }
+    #endregion
+}

@@ -1,0 +1,333 @@
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using Scripts.UI.SubItem;
+
+namespace Scripts.UI.Scene
+{
+    /*
+     * File: UI_MapSelectScene.Insurance.cs
+     * Desc : UI_MapSelectScene의 보험 화면 (PMC 전용)
+     */
+    public partial class UI_MapSelectScene
+    {
+        List<TraderData> _insuranceTraders = new List<TraderData>();
+        TraderData _selectedInsuranceTrader;
+        List<UI_InsuranceItemSlot> _insuranceSlots = new List<UI_InsuranceItemSlot>();
+        UI_InsuranceEquipmentPreview _equipmentPreview;
+
+        // 회수 소요시간 라벨 기준(초)
+        const float FastCollectMaxSec = 1800f;
+        const float NormalCollectMaxSec = 7200f;
+
+        #region === Panel & Tabs ===
+        void ShowInsurancePanel()
+        {
+            ShowPanel(Gameobjects.InsurancePanel);
+
+            // 왼쪽 장비 미리보기 - 슬롯 11개를 수동으로 InsuranceEquipmentPreviewRoot 밑에 직접
+            // 배치했으므로, 별도 Resources 프리팹을 새로 Instantiate하지 않고 이미 씬에 붙여둔
+            // UI_InsuranceEquipmentPreview 컴포넌트를 그대로 가져다 쓴다.
+            // (UI_Base.Start()가 씬 로드 시 Init()을 한 번 자동 호출하므로 여기서 또 Init()을 부를 필요 없음)
+            GameObject previewRoot = GetObject((int)Gameobjects.InsuranceEquipmentPreviewRoot);
+            if (previewRoot != null)
+            {
+                if (_equipmentPreview == null)
+                    _equipmentPreview = previewRoot.GetComponent<UI_InsuranceEquipmentPreview>();
+
+                _equipmentPreview?.Refresh(); // 마지막 장착 상태 이후 바뀌었을 수 있으니 화면 열 때마다 갱신
+            }
+
+            LoadInsuranceTraders();
+            RefreshInsuranceItemList();
+            ShowInsuranceTab(false); // 기본은 "보험들 물품 선택" 탭
+        }
+
+        // showInsured=true: "보험된 물품"(가입 완료 목록, 읽기전용) / false: "보험들 물품 선택"
+        void ShowInsuranceTab(bool showInsured)
+        {
+            GetObject((int)Gameobjects.InsuredItemsPanel)?.SetActive(showInsured);
+            GetObject((int)Gameobjects.InsuranceSelectPanel)?.SetActive(!showInsured);
+
+            if (showInsured) RefreshInsuredItemsList();
+        }
+        #endregion
+
+        #region === Insured Items Tab ===
+        // 이미 보험 가입된 장비 목록(읽기전용) - "보험된 물품" 탭
+        void RefreshInsuredItemsList()
+        {
+            GameObject parent = GetObject((int)Gameobjects.InsuredItemsLayoutGroup);
+            if (parent == null) return;
+
+            parent.transform.DestroyAllChildren();
+
+            int insuredCount = 0;
+            foreach (var (item, indent) in GetInsurableRaidItems())
+            {
+                if (AddInsuredItemSlot(parent.transform, item, indent))
+                    insuredCount++;
+            }
+
+            SetText(Texts.InsuredItemsCountText, Loc.Format("{0}개의 물품이 보험 가입됨", insuredCount));
+        }
+
+        /// <summary>
+        /// 보험 가입된 아이템의 읽기 전용 슬롯을 생성한다.
+        /// </summary>
+        bool AddInsuredItemSlot(Transform parent, ItemData item, int indent)
+        {
+            if (!item.isInsured) return false;
+
+            TraderData trader = FindTrader(item.insuredTraderId);
+            UI_InsuranceItemSlot slot = Managers.UI.MakeSubItem<UI_InsuranceItemSlot>(parent);
+
+            // 이미 가입된 항목은 비용 없이 가입 완료 상태로 표시한다.
+            slot.SetInfo(item, 0, true, null, trader?.traderName);
+            slot.SetIndent(indent);
+            return true;
+        }
+        #endregion
+
+        #region === Trader ===
+        void LoadInsuranceTraders()
+        {
+            _insuranceTraders = FilterTraders(t => t.canInsure);
+
+            TMP_Dropdown dropdown = GetObject((int)Gameobjects.InsuranceTraderDropdown)?.GetComponent<TMP_Dropdown>();
+            if (dropdown == null) return;
+
+            dropdown.ClearOptions();
+            List<string> options = new List<string>();
+            foreach (TraderData t in _insuranceTraders)
+                options.Add(Loc.Format("{0} (보험료 {1})", t.traderName,
+                    (t.insuranceRate *
+                    (1f - Managers.Game.Trader.GetTraderLoyaltyDiscount(t.traderId))).ToString("P0")));
+            dropdown.AddOptions(options);
+
+            dropdown.SetValueWithoutNotify(0);
+            _selectedInsuranceTrader = _insuranceTraders.Count > 0 ? _insuranceTraders[0] : null;
+            RefreshInsuranceTraderInfo();
+        }
+
+        void OnChangeInsuranceTrader(int index)
+        {
+            _selectedInsuranceTrader = (index >= 0 && index < _insuranceTraders.Count) ? _insuranceTraders[index] : null;
+            RefreshInsuranceTraderInfo();
+            RefreshInsuranceItemList();
+        }
+
+        // 트레이더 아이콘 + 회수 시간 + 회수 소요시간(느림/보통/빠름) + 소지금 표시
+        void RefreshInsuranceTraderInfo()
+        {
+            Image icon = GetObject((int)Gameobjects.InsuranceTraderIcon)?.GetComponent<Image>();
+            if (icon != null) icon.sprite = _selectedInsuranceTrader != null ? _selectedInsuranceTrader.traderIcon : null;
+
+            TraderData trader = _selectedInsuranceTrader;
+            if (trader == null)
+            {
+                SetText(Texts.InsuranceReturnTimeText, "-");
+                SetText(Texts.InsuranceCollectSpeedText, "-");
+                SetText(Texts.InsuranceWalletText, "0");
+                SetText(Texts.InsuranceTraderLevelText, "-");
+                SetText(Texts.InsuranceTraderLoyaltyText, "-");
+                return;
+            }
+
+            SetText(Texts.InsuranceTraderLevelText, $"{Managers.Game.GetTraderLoyaltyLevel(trader.traderId)}");
+            SetText(Texts.InsuranceTraderLoyaltyText, Loc.Format("{0} (호감도)",
+                Managers.Game.GetTraderLoyalty(trader.traderId).ToString("N2")));
+
+            float delaySec = trader.insuranceReturnDelaySec > 0f
+                ? trader.insuranceReturnDelaySec
+                : InsuranceService.DEFAULT_RETURN_DELAY_SEC;
+            float expireSec = trader.insuranceMailboxExpireSec > 0f
+                ? trader.insuranceMailboxExpireSec
+                : InsuranceService.DEFAULT_MAILBOX_EXPIRE_SEC;
+
+            string speedLabel = expireSec <= FastCollectMaxSec
+                ? Loc.Get("빠름") : expireSec <= NormalCollectMaxSec
+                ? Loc.Get("보통") : Loc.Get("느림");
+
+            SetText(Texts.InsuranceReturnTimeText, Loc.Format("회수 시간: {0}시간", Mathf.CeilToInt(delaySec / 3600f)));
+            SetText(Texts.InsuranceCollectSpeedText, Loc.Format("회수 소요시간: {0}", speedLabel));
+            SetText(Texts.InsuranceWalletText, $"{Managers.Game.GetCurrency(trader.preferredCurrency):N0}");
+        }
+
+        List<TraderData> FilterTraders(System.Func<TraderData, bool> predicate)
+        {
+            List<TraderData> result = new List<TraderData>();
+            foreach (TraderData t in Managers.Data.Traders)
+                if (predicate(t)) result.Add(t);
+            return result;
+        }
+
+        /// <summary>
+        /// traderId에 해당하는 상인을 반환한다. 없으면 null.
+        /// </summary>
+        TraderData FindTrader(int traderId)
+        {
+            List<TraderData> found = FilterTraders(t => t.traderId == traderId);
+            return found.Count > 0 ? found[0] : null;
+        }
+        #endregion
+
+        #region === Insurable Items ===
+        // 보험 가능 여부는 "어디에 들어있는지"가 아니라 "아이템 종류"로 결정된다
+        static bool IsInsurableType(ItemData item)
+        {
+            if (item == null) return false;
+            // 무기/방어구(부위)/탄창 자체는 보험 가능한 "기어".
+            if (item is WeaponItemData) return true;
+            if (item is ArmorItemData) return true;
+            //if (item is ModItemData) return true;
+            if (item is MagazineItemData) return true; // 탄창 자체는 보험 가능(장전된 탄약은 별개로 항상 불가)
+
+            // UseItemData(식음료/의료), JunkItemData(잡화), AmmoItemData(탄약), KeyItemData(열쇠) -
+            // 원작에서 전부 보험 불가능한 소모품/인텔/컨테이너 취급.
+            return false;
+        }
+
+        // (item, indent) - indent>0이면 부모(무기) 아래 부착물 행. 방탄판(부위별 파츠)은 세분화 대상에서 제외.
+        List<(ItemData item, int indent)> GetInsurableRaidItems()
+        {
+            List<(ItemData, int)> insurable = new List<(ItemData, int)>();
+            AddEquippedInsurableItems(insurable);
+
+            // 리그/주머니/배낭에 "낱개로" 들어있는 아이템들 - 위치 상관없이 기어 타입(무기/방어구/탄창)만
+            // 개별 보험 대상. UseItem/Junk/Ammo/Key 등은 IsInsurableType()에서 걸러져 자동 제외된다.
+            AddInsurableContents(insurable, Managers.Game.RigItem);
+            AddInsurableContents(insurable, Managers.Game.PocketItem);
+            AddInsurableContents(insurable, Managers.Game.BackpackItem);
+
+            return insurable;
+        }
+
+        /// <summary>
+        /// 현재 장착된 무기와 보험 가능한 방어구를 목록에 추가한다.
+        /// </summary>
+        void AddEquippedInsurableItems(List<(ItemData, int)> insurable)
+        {
+            AddIfEquipped(insurable, Managers.Game.CurrentWeapon);
+            AddIfEquipped(insurable, Managers.Game.SecondaryWeapon);
+
+            // 권총(권총집). 원작에서도 권총은 보험 가능 - 주무기와 동일하게 취급.
+            // 근접무기는 데이터 필드가 없어 여전히 미포함(요구사항).
+            AddIfEquipped(insurable, Managers.Game.PistolWeapon);
+
+            foreach (var kv in Managers.Game.Inventory.CurrentArmor)
+            {
+                // 파우치(보안 컨테이너)는 원작에서 보험에 가입할 수 없다.
+                if (kv.Key == Define.ArmorType.SecureContainer) continue;
+                AddIfEquipped(insurable, kv.Value);
+            }
+        }
+
+        static void AddIfEquipped(List<(ItemData, int)> insurable, ItemData item)
+        {
+            if (item != null && !item.IsNull())
+                insurable.Add((item, 0));
+        }
+
+        void AddInsurableContents(List<(ItemData, int)> insurable, Dictionary<int, ItemData> source)
+        {
+            if (source == null) return;
+            foreach (ItemData item in source.Values)
+            {
+                if (item == null || item.IsNull()) continue;
+                if (!IsInsurableType(item)) continue;
+
+                insurable.Add((item, 0));
+            }
+        }
+        #endregion
+
+        #region === Select & Buy ===
+        // 현재 장착 중이거나 보관 중인 보험 가능 아이템 목록을 그린다.
+        void RefreshInsuranceItemList()
+        {
+            GameObject parent = GetObject((int)Gameobjects.InsuranceItemLayoutGroup);
+            if (parent == null) return;
+
+            parent.transform.DestroyAllChildren();
+            _insuranceSlots.Clear();
+
+            foreach (var (item, indent) in GetInsurableRaidItems())
+            {
+                int cost = _selectedInsuranceTrader != null
+                    ? Managers.Game.GetInsuranceCost(item, _selectedInsuranceTrader)
+                    : 0;
+
+                UI_InsuranceItemSlot slot = Managers.UI.MakeSubItem<UI_InsuranceItemSlot>(parent.transform);
+                slot.SetInfo(item, cost, item.isInsured, OnToggleInsuranceItem);
+                slot.SetIndent(indent);
+                _insuranceSlots.Add(slot);
+            }
+
+            RefreshInsuranceCostText();
+        }
+
+        void OnToggleInsuranceItem(UI_InsuranceItemSlot slot, bool value)
+        {
+            RefreshInsuranceCostText();
+        }
+
+        void OnClickSelectAllInsurance(bool value)
+        {
+            foreach (UI_InsuranceItemSlot slot in _insuranceSlots)
+                slot.SetChecked(value);
+            RefreshInsuranceCostText();
+        }
+
+        void RefreshInsuranceCostText()
+        {
+            int checkedCount = 0;
+            int total = 0;
+            foreach (UI_InsuranceItemSlot slot in _insuranceSlots)
+            {
+                if (!slot.IsChecked || slot.Item.isInsured) continue;
+                checkedCount++;
+                if (_selectedInsuranceTrader != null)
+                    total += Managers.Game.GetInsuranceCost(slot.Item, _selectedInsuranceTrader);
+            }
+
+            SetText(Texts.InsuranceTotalCostText, $"{total:N0}");
+            SetText(Texts.InsuranceSelectedCountText, Loc.Format("{0}개의 아이템이 선택됨", checkedCount));
+        }
+
+        void OnClickBuyInsurance()
+        {
+            if (_selectedInsuranceTrader == null)
+            {
+                ShowGuide("보험업자를 선택해주세요.", Color.yellow);
+                return;
+            }
+
+            int insuredCount = 0;
+            int totalCost = 0;
+
+            foreach (UI_InsuranceItemSlot slot in _insuranceSlots)
+            {
+                if (!slot.IsChecked || slot.Item.isInsured) continue;
+
+                if (Managers.Game.TryInsureItem(slot.Item, _selectedInsuranceTrader, out int cost))
+                {
+                    insuredCount++;
+                    totalCost += cost;
+                }
+            }
+
+            if (insuredCount == 0)
+            {
+                ShowGuide("보험에 가입할 아이템을 선택하거나 골드를 확인해주세요.", Color.yellow);
+                return;
+            }
+
+            ShowGuide(Loc.Format("{0}개 아이템 보험 가입 완료 (-{1})", insuredCount, totalCost.ToString("N0")), Color.white);
+            RefreshInsuranceItemList();   // 가입 완료된 항목은 체크 고정 + 비용 재계산
+            RefreshInsuranceTraderInfo(); // 소지금 갱신
+        }
+        #endregion
+    }
+}
