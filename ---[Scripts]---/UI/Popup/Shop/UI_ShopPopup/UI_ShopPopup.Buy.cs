@@ -12,12 +12,15 @@ public partial class UI_ShopPopup
     {
         if (!_isBuying) SetMode(true);
 
+        _limitInfoItem = item;   // 선택 실패(품절/제한 도달)해도 구매 현황은 보이게 한다
+
         int stock = CurrentTrader != null ? Managers.Game.GetItemStock(CurrentTrader, item.id) : -1;
 
         //재고가 없다면
         if (stock == 0)
         {
             Managers.UI.MakeSubItem<UI_Guide>().SetInfo("품절된 아이템입니다.", Color.yellow);
+            RefreshPurchaseLimitPanel();
             return;
         }
 
@@ -27,6 +30,7 @@ public partial class UI_ShopPopup
         if (limitRemaining == 0)
         {
             Managers.UI.MakeSubItem<UI_Guide>().SetInfo("구매 제한 수량에 도달했습니다.", Color.yellow);
+            RefreshPurchaseLimitPanel();
             return;
         }
 
@@ -45,7 +49,7 @@ public partial class UI_ShopPopup
         if (_selectedItem == null)
         {
             GetObject((int)Gameobjects.TransactionPanel).SetActive(false);
-            GetObject((int)Gameobjects.PurchaseLimitPanel)?.SetActive(false);
+            RefreshPurchaseLimitPanel();   // 패널은 숨기지 않고 마지막 아이템의 현황을 유지한다
             return;
         }
 
@@ -65,17 +69,38 @@ public partial class UI_ShopPopup
         GameObject panel = GetObject((int)Gameobjects.PurchaseLimitPanel);
         if (panel == null) return;
 
-        if (_selectedItem == null || CurrentTrader == null || _purchaseLimitRemaining < 0)
+        panel.SetActive(true);   // 항상 켜 둔다 (TransactionPanel 밖에 있어야 함)
+
+        if (_limitInfoItem == null || CurrentTrader == null)
         {
-            panel.SetActive(false);
+            SetText(Texts.PurchaseLimitText, Loc.Get("아이템을 선택하면 구매 현황이 표시됩니다."));
             return;
         }
 
-        int maxBuyLimit = CurrentTrader.GetMaxBuyLimit(_selectedItem.id);
-        int purchased = Managers.Game.GetPurchasedCount(CurrentTrader, _selectedItem.id);
+        int maxBuyLimit = CurrentTrader.GetMaxBuyLimit(_limitInfoItem.id);
+        if (maxBuyLimit < 0)
+        {
+            SetText(Texts.PurchaseLimitText, Loc.Get("이 아이템은 구매 제한이 없습니다."));
+            return;
+        }
 
-        panel.SetActive(true);
-        SetText(Texts.PurchaseLimitText, Loc.Format("이 아이템을 {0}개 구매했었습니다.\n(최대 {1}개 구매 가능)", purchased, maxBuyLimit));
+        int purchased = Managers.Game.GetPurchasedCount(CurrentTrader, _limitInfoItem.id);
+        int remaining = Managers.Game.GetRemainingBuyLimit(CurrentTrader, _limitInfoItem.id);
+        SetText(Texts.PurchaseLimitText,
+            Loc.Format("이 아이템을 {0}개 구매했었습니다.\n(최대 {1}개 구매 가능)", purchased, maxBuyLimit)
+            + "\n" + Loc.Format("남은 구매 가능 수량: {0}개", remaining));
+    }
+
+    /// <summary> 마지막 구매 합계를 합계 텍스트에 다시 표시한다. (상인 전환/모드 전환 시 0으로 보이는 것 방지) </summary>
+    void ShowLastBuyTotal()
+    {
+        if (_hasLastBuyTotal == false) return;
+
+        TextMeshProUGUI totalText = GetText((int)Texts.TotalPriceText);
+        if (totalText == null) return;
+
+        totalText.text = $"{_lastBuyTotal:N0}{CurrencyUtil.GetSymbol(_lastBuyCurrency)}";
+        totalText.color = Color.white;
     }
 
     void RefreshQuantityUI()
@@ -89,6 +114,7 @@ public partial class UI_ShopPopup
         Define.Currency currency = Managers.Game.GetTraderCurrency(CurrentTrader);
         int totalPrice = GetUnitBuyPrice(_selectedItem) * _quantity;
         GetText((int)Texts.TotalPriceText).text = $"{totalPrice:N0}{CurrencyUtil.GetSymbol(currency)}";
+        _lastBuyTotal = totalPrice; _lastBuyCurrency = currency; _hasLastBuyTotal = true;
 
         // 총 자산(모든 통화 환산)으로 지불 가능한지 확인 - 스태시 자동환전 기준
         if (Managers.Game.GetTotalWealthInRub() < CurrencyExchange.ConvertToRub(totalPrice, currency))
@@ -140,6 +166,8 @@ public partial class UI_ShopPopup
         Managers.Game.AddTraderTradeVolume(CurrentTrader.traderId, unitPrice * grantedCount); // 거래량 누적 (실거래가 기준)
         RefreshLoyaltyPanel();
 
+        _lastBuyTotal = unitPrice * grantedCount; _lastBuyCurrency = currency; _hasLastBuyTotal = true;
+
         if (grantedCount < _quantity)
             Managers.UI.MakeSubItem<UI_Guide>().SetInfo(Loc.Format("공간 부족으로 {0}개만 구매했습니다.", grantedCount), Color.yellow);
         else
@@ -147,6 +175,7 @@ public partial class UI_ShopPopup
 
         _selectedItem = null;
         UpdateTransactionPanel();
+        ShowLastBuyTotal();   // 구매 직후에도 방금 구매한 합계를 계속 보여 준다
         FillBuyList();
     }
 

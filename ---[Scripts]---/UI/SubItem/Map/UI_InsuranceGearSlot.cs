@@ -23,7 +23,10 @@ namespace Scripts.UI.SubItem
         // 슬롯 상단(또는 원하는 자리) 아이템 이름 - 모든 슬롯 공통.
         // 무기 슬롯만 구경("9x19PARA") 같은 보조 정보를 SubText에 추가로 표시.
         // 프리팹에 이름이 정확히 일치하는 TMP_Text가 없으면 그냥 무시됨(없어도 에러 안 남).
-        enum Texts { CountText, NameText, SubText }
+        // BindText()는 못 찾으면 LogError를 남기므로 쓰지 않고, 이름으로 직접 찾는다.
+        const string CountTextName = "CountText";
+        const string NameTextName = "NameText";
+        const string SubTextName = "SubText";
         TextMeshProUGUI _countText;
         TextMeshProUGUI _nameText;
         TextMeshProUGUI _subText;
@@ -32,10 +35,15 @@ namespace Scripts.UI.SubItem
         {
             base.SetInfo();
 
-            BindText(typeof(Texts));
-            _countText = GetText((int)Texts.CountText);
-            _nameText = GetText((int)Texts.NameText);
-            _subText = GetText((int)Texts.SubText);
+            _countText = FindOptionalText(CountTextName);
+            _nameText = FindOptionalText(NameTextName);
+            _subText = FindOptionalText(SubTextName);
+        }
+
+        // 없어도 되는 텍스트. 못 찾으면 에러 로그 없이 null을 돌려준다.
+        TextMeshProUGUI FindOptionalText(string childName)
+        {
+            return ComponentUtil.FindChild<TextMeshProUGUI>(gameObject, childName, true);
         }
 
         // countText: 방어구 내구도 / 무기에 결합된 탄창 잔탄. subText: 무기 구경 등 보조 정보.

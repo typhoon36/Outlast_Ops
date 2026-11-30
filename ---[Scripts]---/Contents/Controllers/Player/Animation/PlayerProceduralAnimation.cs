@@ -65,6 +65,9 @@ namespace Scripts.Contents.Controllers.Player.Animation
         [Unfold] public List<SpineBone> lookRightBones;
     }
 
+    // PlayerController.Start()가 UpdateAnimationSettings()를 호출하므로, 이 컴포넌트의 Start()
+    // (_animator/_job/_playable 생성)가 먼저 실행되도록 실행 순서를 앞당긴다.
+    [DefaultExecutionOrder(-100)]
     public class PlayerProceduralAnimation : MonoBehaviour
     {
         [Header("Inputs")]

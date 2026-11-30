@@ -60,8 +60,8 @@ public static class CombatMath
     /// <param name="bluntThroughput">비관통(둔기) 시 전달되는 데미지 비율 (0..1)</param>
     /// <param name="isPenetrated">출력값: 관통 여부(true면 관통)</param>
     /// <returns>적용된 최종 데미지(정수)</returns>
-    public static int ResolveDamage(int rawDamage, int penetration,
-        float armorClass, float distance, float bluntThroughput, out bool isPenetrated)
+    public static int ResolveDamage(int rawDamage, int penetration, float armorClass, float distance,
+        float bluntThroughput, out bool isPenetrated)
     {
         isPenetrated = true;
 

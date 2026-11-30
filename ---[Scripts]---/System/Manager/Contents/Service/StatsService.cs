@@ -75,7 +75,8 @@ public class StatsService
         return allowed;
     }
 
-    public const int MAX_SKILL_LEVEL = 51; // 타르코프 실제 상한(0~51)에 맞춤
+    public const int MIN_SKILL_LEVEL = 1;  // 모든 스킬은 1레벨부터 시작
+    public const int MAX_SKILL_LEVEL = 51; // 타르코프 실제 상한(0~51)에 맞춤 (시작 레벨만 1로 변경)
 
     // 시트(SkillData)의 스킬 id 중 전용 스킬(근력/지구력/생명력)과 같은 스킬.
     // 같은 스킬이 두 벌의 레벨을 갖지 않도록, 이 id들은 전용 스킬의 값을 그대로 읽고 올린다.
@@ -93,7 +94,7 @@ public class StatsService
     }
     public int StrSkillLevel
     {
-        get { return _gameData.StrSkillLevel; }
+        get { return Mathf.Max(MIN_SKILL_LEVEL, _gameData.StrSkillLevel); }
         set { _gameData.StrSkillLevel = value; }
     }
 
@@ -104,7 +105,7 @@ public class StatsService
     }
     public int EnduranceSkillLevel
     {
-        get { return _gameData.EnduranceSkillLevel; }
+        get { return Mathf.Max(MIN_SKILL_LEVEL, _gameData.EnduranceSkillLevel); }
         set { _gameData.EnduranceSkillLevel = value; }
     }
 
@@ -161,7 +162,7 @@ public class StatsService
     }
     public int VitalitySkillLevel
     {
-        get { return _gameData.VitalitySkillLevel; }
+        get { return Mathf.Max(MIN_SKILL_LEVEL, _gameData.VitalitySkillLevel); }
         set { _gameData.VitalitySkillLevel = value; }
     }
 
@@ -195,7 +196,7 @@ public class StatsService
     }
     public int MetabolismSkillLevel
     {
-        get { return _gameData.MetabolismSkillLevel; }
+        get { return Mathf.Max(MIN_SKILL_LEVEL, _gameData.MetabolismSkillLevel); }
         set { _gameData.MetabolismSkillLevel = value; }
     }
 
@@ -226,7 +227,7 @@ public class StatsService
     }
     public int AttentionSkillLevel
     {
-        get { return _gameData.AttentionSkillLevel; }
+        get { return Mathf.Max(MIN_SKILL_LEVEL, _gameData.AttentionSkillLevel); }
         set { _gameData.AttentionSkillLevel = value; }
     }
 
@@ -271,7 +272,8 @@ public class StatsService
             case SKILL_ID_VITALITY: return VitalitySkillLevel;
         }
 
-        return _gameData.SkillProgress.TryGetValue(skillId, out SkillProgress p) ? p.level : 0;
+        return _gameData.SkillProgress.TryGetValue(skillId, out SkillProgress p)
+            ? Mathf.Max(MIN_SKILL_LEVEL, p.level) : MIN_SKILL_LEVEL;
     }
 
     public float SkillExp(int skillId)
@@ -311,9 +313,11 @@ public class StatsService
 
         if (!_gameData.SkillProgress.TryGetValue(skillId, out SkillProgress progress))
         {
-            progress = new SkillProgress();
+            progress = new SkillProgress { level = MIN_SKILL_LEVEL };
             _gameData.SkillProgress.Add(skillId, progress);
         }
+
+        if (progress.level < MIN_SKILL_LEVEL) progress.level = MIN_SKILL_LEVEL;
 
         if (progress.level >= MAX_SKILL_LEVEL) return;
 
@@ -446,9 +450,13 @@ public class StatsService
         set { _gameData.Stamina = Mathf.Clamp(value, 0, MaxStamina); }
     }
 
+    // StartData 시트에 스태미나 컬럼이 없어 값이 0으로 남던 문제 방지용 기본값
+    // (MaxStamina가 0이면 Stamina가 항상 0으로 clamp되어 점프/달리기가 불가능했다)
+    const int DEFAULT_MAX_STAMINA = 100;
+
     public int MaxStamina
     {
-        get { return _gameData.MaxStamina; }
+        get { return _gameData.MaxStamina > 0 ? _gameData.MaxStamina : DEFAULT_MAX_STAMINA; }
         set { _gameData.MaxStamina = value; }
     }
 
@@ -561,6 +569,9 @@ public class StatsService
 
         MaxThirst = data.maxThirst;
         Thirst = data.maxThirst;
+
+        MaxStamina = DEFAULT_MAX_STAMINA;
+        Stamina = MaxStamina;
     }
 
     public void RefreshExp()

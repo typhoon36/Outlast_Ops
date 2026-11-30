@@ -10,7 +10,6 @@ GameObject:
   m_Component:
   - component: {fileID: 1140470805905164881}
   - component: {fileID: 5289633211386600592}
-  - component: {fileID: 253880149312778256}
   - component: {fileID: 3712511051209030541}
   m_Layer: 12
   m_Name: SKM_Herrington_11-87_Police
@@ -59,33 +58,6 @@ Animator:
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
   m_WriteDefaultValuesOnDisable: 0
---- !u!114 &253880149312778256
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 331037161255997675}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 66c5fe49ee7a54143b84f2d728f8d97e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  tacWeaponSettings: {fileID: 11400000, guid: 3af315a0e7322d9499f55e1738986474, type: 2}
-  gunRightHandPose:
-    position: {x: 0, y: 0, z: 0}
-    rotation: {x: 0, y: 0, z: 0, w: 1}
-    scale: {x: 1, y: 1, z: 1}
-  aimPoint: {fileID: 4131495803758294630}
-  fireMode: 0
-  isSuppressed: 0
-  isAttachmentDeployed: 0
-  bonesToHide:
-  - bone: {fileID: 634111692339817861}
-    isHidden: 0
-  muzzleFlash: {fileID: 2114121529498168051}
-  muzzleFlashSuppressed: {fileID: 0}
-  emptyCasing: {fileID: 4079638395325771637}
 --- !u!114 &3712511051209030541
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -99,7 +71,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.Contents.Controllers.Player.Weapon.ShotgunController
   _displayName: Herrington_11-87_Police
-  _displayIcon: {fileID: -2669731065690972724, guid: e46fd78287cd1fa448e855148cedd4e2, type: 3}
+  _displayIcon: {fileID: 21300000, guid: e46fd78287cd1fa448e855148cedd4e2, type: 3}
   _weaponItemId: 2005
   tacWeaponSettings: {fileID: 11400000, guid: fb30d391b9abb0946ba77583e358e017, type: 2}
   gunRightHandPose:

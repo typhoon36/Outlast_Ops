@@ -7645,13 +7645,13 @@ CharacterController:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Height: 2
-  m_Radius: 0.5
+  m_Height: 1.2
+  m_Radius: 0.45
   m_SlopeLimit: 45
   m_StepOffset: 0.35
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 1, z: 0}
+  m_Center: {x: 0, y: 1.3, z: 0}
 --- !u!82 &274717626186537004
 AudioSource:
   m_ObjectHideFlags: 0
@@ -8309,14 +8309,33 @@ MonoBehaviour:
   _sprintDelayTime: 0.34
   _jumpHeight: 0.8
   _jumpStaminaCost: 5
+  _safeFallHeight: 3
+  _fallHeightJitter: 0.5
+  _minFallDamage: 5
+  _fallDamagePerMeter: 12
+  _overweightFallMultiplier: 1.25
+  _fractureFallHeight: 5
+  _legFractureChance: 0.6
+  _spawnFallGrace: 1.5
+  _landSounds:
+  - {fileID: 8300000, guid: 40d19e95f059f2044ba738d8278f56fa, type: 3}
+  _hardLandSounds:
+  - {fileID: 8300000, guid: e61000d39a34ace48965c67a6b045d4a, type: 3}
+  _painSounds:
+  - {fileID: 8300000, guid: c1352095e3fb5ae4fadd13e798b2d1d6, type: 3}
+  - {fileID: 8300000, guid: 11c397139f1fde94e8ddc491a757e966, type: 3}
+  _fractureSounds:
+  - {fileID: 8300000, guid: a3bd6f191d04be54d90bcd07878dae75, type: 3}
+  _landSoundMinHeight: 0.3
+  _painSoundDelay: 0.2
   _crouchHeight: 1.3
   _crouchSpeedMultiplier: 0.5
   _crouchTransitionSpeed: 4
-  _bodyRoot: {fileID: 0}
+  _bodyRoot: {fileID: 8847915148156222447}
   _crouchBodyDrop: 0.5
   _ceilingMask:
     serializedVersion: 2
-    m_Bits: 4294967295
+    m_Bits: 1536
   _staminaDrainPerSec: 15
   _staminaRegenPerSec: 10
   _overweightThreshold: 1

@@ -910,8 +910,8 @@ Transform:
   - {fileID: 7496309114355087117}
   - {fileID: 5585015485034748210}
   - {fileID: 3186015889834735506}
-  - {fileID: 3250714722898840144}
   - {fileID: 2630233712685420374}
+  - {fileID: 3250714722898840144}
   - {fileID: 4865800040997608501}
   - {fileID: 4690649428514183338}
   - {fileID: 422550087843804015}
@@ -3556,7 +3556,7 @@ GameObject:
   - component: {fileID: 3250714722898840144}
   - component: {fileID: 8981964384940028826}
   m_Layer: 15
-  m_Name: Googles_3013
+  m_Name: Googles_3014
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -21522,7 +21522,7 @@ GameObject:
   - component: {fileID: 2630233712685420374}
   - component: {fileID: 6660406127118748892}
   m_Layer: 15
-  m_Name: Headset_3014
+  m_Name: Headset_3013
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -26434,7 +26434,7 @@ Transform:
   m_GameObject: {fileID: 7625522112125084192}
   serializedVersion: 2
   m_LocalRotation: {x: -0.0012661444, y: -0.99779093, z: 0.063842595, w: -0.018325469}
-  m_LocalPosition: {x: -0.008719791, y: 1.372437, z: 2.0949743}
+  m_LocalPosition: {x: 0.027, y: 1.605, z: 1.123}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

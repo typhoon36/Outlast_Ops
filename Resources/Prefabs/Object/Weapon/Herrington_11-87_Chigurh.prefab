@@ -7711,7 +7711,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.Contents.Controllers.Player.Weapon.ShotgunController
   _displayName: Herrington_11-87_Chigurh
-  _displayIcon: {fileID: 2548114804681946554, guid: 9ff8ea0cea671884296be6d2b36c00fe, type: 3}
+  _displayIcon: {fileID: 21300000, guid: 9ff8ea0cea671884296be6d2b36c00fe, type: 3}
   _weaponItemId: 2006
   tacWeaponSettings: {fileID: 11400000, guid: 4e300f407da7d46438226e7bc95a6226, type: 2}
   gunRightHandPose:
@@ -7730,7 +7730,7 @@ MonoBehaviour:
   muzzleFlash: {fileID: 4986452848308904927}
   muzzleFlashSuppressed: {fileID: 8134701321387334847}
   emptyCasing: {fileID: 5609310310447043480}
-  maxDurabilitySpreadDegrees: 4
+  maxDurabilitySpreadDegrees: 8
 --- !u!1 &5589922929822030734
 GameObject:
   m_ObjectHideFlags: 0

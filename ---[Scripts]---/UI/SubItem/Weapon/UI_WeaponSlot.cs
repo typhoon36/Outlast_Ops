@@ -138,7 +138,7 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
     protected override void OnClickSlot(PointerEventData eventData)
     {
         //아이템이 비어있고 드래그슬롯자체에 없으면 리턴
-        if (item.IsNull() == true || UI_DragSlot.instance.dragSlotItem.IsNull() == false) return;
+        if (item.IsNull() == true || UI_DragSlot.IsDragging) return;
 
         //마우스 우클릭시 아이템 컨텍스트 메뉴 열기
         if (eventData.button == PointerEventData.InputButton.Right && !Input.GetKey(KeyCode.LeftAlt))
@@ -172,7 +172,7 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
 
     protected override void OnEndDragSlot(PointerEventData eventData)
     {
-        if (item.IsNull() == false && UI_DragSlot.instance.dragSlotItem == this)
+        if (item.IsNull() == false && UI_DragSlot.IsDragging && UI_DragSlot.instance.dragSlotItem == this)
         {
             bool moved
                 = UI_InvenPopup.Instance.IsNull() == false

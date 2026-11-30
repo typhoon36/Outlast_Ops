@@ -40,7 +40,7 @@ namespace Scripts.UI.SubItem
             BindObject(typeof(Gameobjects));
             BindObject(typeof(Texts));
 
-            GameObject infoText = GetObject((int)Texts.InfoText);
+            GameObject infoText = GetObject(typeof(Texts), (int)Texts.InfoText);
             if (infoText != null)
             {
                 _infoAnchor = infoText.GetComponent<RectTransform>();
@@ -68,7 +68,7 @@ namespace Scripts.UI.SubItem
             if (icon != null && traderData.traderIcon != null)
                 icon.sprite = traderData.traderIcon;
 
-            TextMeshProUGUI nameText = GetObject((int)Texts.TraderNameText).GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI nameText = GetObject(typeof(Texts), (int)Texts.TraderNameText)?.GetComponent<TextMeshProUGUI>();
             if (nameText != null)
             {
                 nameText.text = traderData.traderName;
@@ -87,7 +87,7 @@ namespace Scripts.UI.SubItem
             int level = Managers.Game.GetTraderLoyaltyLevel(_traderData.traderId);
             float value = Managers.Game.GetTraderLoyalty(_traderData.traderId);
 
-            TextMeshProUGUI levelText = GetObject((int)Texts.LoyaltyLevelText)?.GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI levelText = GetObject(typeof(Texts), (int)Texts.LoyaltyLevelText)?.GetComponent<TextMeshProUGUI>();
             if (levelText != null)
             {
                 levelText.text = level switch
@@ -99,7 +99,7 @@ namespace Scripts.UI.SubItem
                 };
             }
 
-            TextMeshProUGUI valueText = GetObject((int)Texts.LoyaltyValueText)?.GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI valueText = GetObject(typeof(Texts), (int)Texts.LoyaltyValueText)?.GetComponent<TextMeshProUGUI>();
             if (valueText != null)
             {
                 valueText.text = value.ToString("0.000");
@@ -114,7 +114,7 @@ namespace Scripts.UI.SubItem
         {
             if (_traderData.IsNull() == true) return;
 
-            TextMeshProUGUI timerText = GetObject((int)Texts.LoyaltyTimerText)?.GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI timerText = GetObject(typeof(Texts), (int)Texts.LoyaltyTimerText)?.GetComponent<TextMeshProUGUI>();
             if (timerText.IsNull() == true) return;
 
             float remain = Managers.Game.GetTraderRestockRemaining(_traderData.traderId);

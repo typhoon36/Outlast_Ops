@@ -18,8 +18,12 @@ namespace Scripts.Controller.Player
         [SerializeField, Min(0f)] float _leanSmoothing = 8f;
         [SerializeField, Min(0f)] float _fovSmoothing = 6f;
 
+        Transform _root;   // 좌우 회전을 적용할 루트(CharacterController가 있는 오브젝트)
+
         void Awake()
         {
+            var cc = GetComponentInParent<CharacterController>();
+            _root = cc != null ? cc.transform : transform;
 
             if (_camAnim == null) _camAnim = transform.root.GetComponentInChildren<FPSCameraAnimator>();
             if (_proceduralAnimation == null) _proceduralAnimation = GetComponent<PlayerProceduralAnimation>();
@@ -52,8 +56,12 @@ namespace Scripts.Controller.Player
 
             _proceduralAnimation.deltaLookInput = delta;
 
+            // 좌우: 루트를 직접 회전 -> PlayerMotor의 이동 기준(transform)이 항상 시선과 일치
+            _root.Rotate(0f, delta.x, 0f, Space.World);
+
+            // 상하만 룩 레이어로 전달. yaw는 루트가 담당하므로 0 고정(이중 회전 방지)
             _proceduralAnimation.pitchInput = Mathf.Clamp(_proceduralAnimation.pitchInput - delta.y, -90f, 90f);
-            _proceduralAnimation.yawInput = Mathf.Clamp(_proceduralAnimation.yawInput + delta.x, -90f, 90f);
+            _proceduralAnimation.yawInput = 0f;
         }
 
 

@@ -79,9 +79,11 @@ public partial class GameManager
 
     public void GrantStarterKitIfNeeded()
     {
+        NormalizeWeaponSlots();   // 기존 세이브에서 권총이 주무기 칸에 들어간 경우 보정
+
         if (HasReceivedStarterKit == true) return;
 
-        CurrentWeapon = Managers.Data.CallItem(1) as WeaponItemData; //리볼버
+        PistolWeapon = Managers.Data.CallItem(1) as WeaponItemData; //리볼버(권총칸)
         CurrentArmor[Define.ArmorType.Headwear] = Managers.Data.CallItem(3001) as ArmorItemData;        // 군모(검은색)
         CurrentArmor[Define.ArmorType.FaceCover] = Managers.Data.CallItem(3012) as ArmorItemData;       // 발라클라바(검은색)
         CurrentArmor[Define.ArmorType.Headset] = Managers.Data.CallItem(3013) as ArmorItemData;         // 헤드셋
@@ -91,6 +93,25 @@ public partial class GameManager
 
         HasReceivedStarterKit = true;
         SaveGame();
+    }
+
+    /// <summary>
+    /// 권총이 주무기1/2 칸에, 비권총이 권총칸에 들어가 있으면 올바른 칸으로 옮긴다.
+    /// 옮길 칸이 이미 차 있으면 그대로 둔다(아이템 소실 방지).
+    /// </summary>
+    public void NormalizeWeaponSlots()
+    {
+        if (CurrentWeapon != null && CurrentWeapon.weaponType == Define.WeaponType.Pistol && PistolWeapon == null)
+        {
+            PistolWeapon = CurrentWeapon;
+            CurrentWeapon = null;
+        }
+
+        if (SecondaryWeapon != null && SecondaryWeapon.weaponType == Define.WeaponType.Pistol && PistolWeapon == null)
+        {
+            PistolWeapon = SecondaryWeapon;
+            SecondaryWeapon = null;
+        }
     }
     #endregion
 

@@ -80,9 +80,10 @@ namespace Scripts.UI.SubItem
                 _tabButtons[i].onClick.AddListener(() => CharacterHubRouter.OpenTab((Buttons)index));
             }
 
+            // 타르코프 방식: 가장 위에 열린 창부터 하나씩 닫는다. 스태시 기본 화면(인벤토리)은 닫지 않는다.
             GetButton((int)Buttons.ExitButton)?.onClick.AddListener(() =>
             {
-                Managers.UI.ClosePopupUI();
+                Managers.UI.CloseTopPopupUI();
             });
 
             // 생성 직후엔 아무 탭도 열지 않는다 

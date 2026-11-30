@@ -964,7 +964,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Enter to  Time
+  m_text: ANACHRONY
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: a8c43b804a82ac6428b0b2bdbf02e007, type: 2}
   m_sharedMaterial: {fileID: 4823541523987456954, guid: a8c43b804a82ac6428b0b2bdbf02e007, type: 2}

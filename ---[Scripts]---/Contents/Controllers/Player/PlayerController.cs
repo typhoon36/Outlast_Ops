@@ -332,13 +332,41 @@ namespace Scripts.Controller.Player
         }
 
 
+        // 인벤토리 장착 슬롯(주무기1/2, 권총집)에 실제로 들어있는 무기인지
+        bool IsWeaponEquipped(WeaponController w)
+        {
+            if (w.IsNull()) return false;
+
+            int id = w.WeaponItemId;
+            var g = Managers.Game;
+
+            return (g.CurrentWeapon != null && g.CurrentWeapon.id == id)
+                || (g.SecondaryWeapon != null && g.SecondaryWeapon.id == id)
+                || (g.PistolWeapon != null && g.PistolWeapon.id == id);
+        }
+
         protected void ChangeWeapon(int direction)
         {
+            // 장착되지 않은 무기는 건너뛰며 다음 무기를 찾는다
+            int next = _activeWeaponIndex;
+            bool found = false;
+
+            for (int i = 0; i < _weapons.Count; i++)
+            {
+                next = (next + direction + _weapons.Count) % _weapons.Count;
+
+                if (IsWeaponEquipped(_weapons[next]))
+                {
+                    found = true;
+                    break;
+                }
+            }
+
+            if (!found || next == _activeWeaponIndex) return;
+
             GetActiveWeapon().HideWeapon();
 
-            _activeWeaponIndex += direction;
-            if (_activeWeaponIndex < 0) _activeWeaponIndex = _weapons.Count - 1;
-            if (_activeWeaponIndex > _weapons.Count - 1) _activeWeaponIndex = 0;
+            _activeWeaponIndex = next;
 
             EquipWeapon(direction > 0);
             GetActiveWeapon().RestoreWeaponVisibility();
@@ -357,6 +385,7 @@ namespace Scripts.Controller.Player
             if (_hasActiveAction || _quickDrawPistol) return;
             if (_weapons == null || index < 0 || index >= _weapons.Count) return;
             if (index == _activeWeaponIndex) return;
+            if (!IsWeaponEquipped(_weapons[index])) return;   // 장착하지 않은 무기는 핫키로 들 수 없다
 
             GetActiveWeapon().HideWeapon();
             _activeWeaponIndex = index;
