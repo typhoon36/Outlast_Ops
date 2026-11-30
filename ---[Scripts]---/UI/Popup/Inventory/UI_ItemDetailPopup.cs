@@ -47,6 +47,7 @@ public class UI_ItemDetailPopup : UI_Popup
 
 
     ItemData currentItem; // 현재 팝업에 열려있는 아이템
+    bool _openRequested;  // Open이 Init보다 먼저 불렸는지(첫 생성 직후 호출) 구분
 
     public override bool Init()
     {
@@ -77,7 +78,9 @@ public class UI_ItemDetailPopup : UI_Popup
         if (breadCrumbButton == null) breadCrumbButton = breadCrumbGO.AddComponent<Button>();
         breadCrumbButton.onClick.AddListener(OnClickBreadCrumb);
 
-        Managers.UI.ClosePopupUI(this);
+        // 플레이 씬처럼 미리 만들어 둔 인스턴스만 숨긴다. 열기 요청으로 막 생성된 경우에는 닫으면 안 된다.
+        if (_openRequested == false)
+            Managers.UI.ClosePopupUI(this);
 
         return true;
     }
@@ -98,6 +101,10 @@ public class UI_ItemDetailPopup : UI_Popup
             Debug.Log("아이템 정보가 없습니다.");
             return;
         }
+
+        // ShowPopupUI 직후에는 Start()(→Init)가 아직 실행되지 않아 바인딩이 비어 있다. 직접 초기화한다.
+        _openRequested = true;
+        if (_init == false) Init();
 
         currentItem = item;
         RefreshUI(item);
@@ -689,6 +696,8 @@ public class UI_ItemDetailPopup : UI_Popup
         trt.offsetMax = Vector2.zero;
 
         TextMeshProUGUI tmp = textGO.AddComponent<TextMeshProUGUI>();
+        TextMeshProUGUI fontSource = GetText((int)Texts.ItemDescText);
+        if (fontSource != null && fontSource.font != null) tmp.font = fontSource.font;
         tmp.text = label;
         tmp.fontSize = 11f;
         tmp.alignment = TextAlignmentOptions.Center;

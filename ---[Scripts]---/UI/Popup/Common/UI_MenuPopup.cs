@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 /*
@@ -43,6 +41,13 @@ public class UI_MenuPopup : UI_Popup
     {
         if (Input.GetKeyDown(KeyCode.Escape))
         {
+            // 메뉴 위에 다른 창(설정 등)이 열려 있으면 메뉴가 아니라 그 창부터 닫는다. (마지막에 연 창부터)
+            if (Managers.Game.isPopups[Define.Popup.Menu] && Managers.UI.IsTopPopup(this) == false)
+            {
+                Managers.UI.CloseTopPopupUI();
+                return;
+            }
+
             Managers.Game.isPopups[Define.Popup.Menu] = !Managers.Game.isPopups[Define.Popup.Menu];
 
             // 메뉴 Popup On/Off
@@ -59,8 +64,8 @@ public class UI_MenuPopup : UI_Popup
 
     void OnMenu()
     {
-        // 현재 활성화 중인 Popup이 없다면
-        if (Managers.UI.ClosePopupUI() == false)
+        // 마지막에 연 창 하나를 닫고, 닫을 창이 없을 때만 메뉴를 연다 (타르코프의 ESC 동작)
+        if (Managers.UI.CloseTopPopupUI() == false)
         {
             // 메뉴 활성화
             // 메뉴를 열어도 시간은 멈추지 않는다 (레이드 시간이 계속 흘러야 하고 멀티플레이를 대비).

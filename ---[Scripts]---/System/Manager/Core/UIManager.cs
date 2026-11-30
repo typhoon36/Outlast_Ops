@@ -145,12 +145,14 @@ public class UIManager
         Managers.Resource.Destroy(popup.gameObject);
     }
 
+    // 가장 마지막에 연 팝업부터 닫는다. (기존에는 리스트 맨 앞 = 가장 먼저 연 팝업을 닫았다)
+    // 숨김 상태나 스태시 기본 화면도 가리지 않고 닫으므로 CloseAllPopupUI/씬 정리용이다.
+    // 사용자 입력(뒤로 버튼, ESC)에는 CloseTopPopupUI()를 쓴다.
     public bool ClosePopupUI()
     {
-        if (_popupList.Count == 0) return false;
-
-        foreach (UI_Popup popup in _popupList)
+        for (int i = _popupList.Count - 1; i >= 0; i--)
         {
+            UI_Popup popup = _popupList[i];
             if (popup.IsNull() == false)
             {
                 OnClosePopup(popup);
@@ -159,6 +161,55 @@ public class UIManager
         }
 
         return false;
+    }
+
+    // 타르코프 방식의 "뒤로": 화면에 보이는 창 중 가장 위에 있는(마지막에 연) 창 하나만 닫는다.
+    // 스태시의 기본 화면(인벤토리)은 닫지 않는다. 닫을 창이 없으면 false.
+    public bool CloseTopPopupUI()
+    {
+        UI_Popup top = GetTopVisiblePopup(skipBaseScreen: true);
+        if (top == null) return false;
+
+        OnClosePopup(top);
+        return true;
+    }
+
+    // popup이 현재 화면에서 가장 위에 보이는 팝업인가 (기본 화면 포함)
+    public bool IsTopPopup(UI_Popup popup)
+    {
+        return popup != null && GetTopVisiblePopup(skipBaseScreen: false) == popup;
+    }
+
+    // 스태시 씬에서는 인벤토리가 "기본 화면"이라 뒤로/ESC로 닫으면 빈 배경만 남는다.
+    bool IsBaseScreen(UI_Popup popup)
+    {
+        return popup is UI_InvenPopup
+            && Managers.Scene.CurrentScene != null
+            && Managers.Scene.CurrentScene.SceneType == Define.Scene.Stash;
+    }
+
+    // 보이는 팝업 중 sortingOrder가 가장 높은(같으면 나중에 연) 팝업. TryGetTopVisiblePopupType과 같은 기준.
+    UI_Popup GetTopVisiblePopup(bool skipBaseScreen)
+    {
+        UI_Popup top = null;
+        int highestOrder = int.MinValue;
+
+        foreach (UI_Popup popup in _popupList)
+        {
+            if (popup.IsNull() == true || popup.IsShown == false) continue;
+            if (skipBaseScreen && IsBaseScreen(popup)) continue;
+
+            Canvas canvas = popup.GetComponent<Canvas>();
+            int order = canvas != null ? canvas.sortingOrder : 0;
+
+            if (top == null || order >= highestOrder)
+            {
+                top = popup;
+                highestOrder = order;
+            }
+        }
+
+        return top;
     }
 
     void OnClosePopup(UI_Popup popup)

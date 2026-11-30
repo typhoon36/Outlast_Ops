@@ -50,7 +50,14 @@ namespace Scripts.UI.SubItem
 
             _slots = new UI_InsuranceGearSlot[System.Enum.GetValues(typeof(Gameobjects)).Length];
             for (int i = 0; i < _slots.Length; i++)
+            {
                 _slots[i] = GetObject(i)?.GetComponent<UI_InsuranceGearSlot>();
+
+                // 슬롯의 Init()(아이콘 바인딩)도 Start()를 기다리지 않고 여기서 먼저 실행한다.
+                // 패널이 방금 활성화된 프레임에는 슬롯의 Start()가 아직 안 돌아서 icon이 null이다.
+                // Init()은 중복 호출돼도 두 번째부터는 무시된다.
+                _slots[i]?.Init();
+            }
 
             _rigContentRow = GetObject((int)Gameobjects.RigContentRow)?.transform;
             _backpackContentRow = GetObject((int)Gameobjects.BackpackContentRow)?.transform;
@@ -63,6 +70,14 @@ namespace Scripts.UI.SubItem
 
         public void Refresh()
         {
+            // 비활성이던 패널을 켠 같은 프레임에 호출되면 Start()(=Init)가 아직 실행 전이라 _slots가 null이다.
+            // 이때는 Init()을 먼저 실행한다. Init() 끝에서 Refresh()를 다시 호출하므로 여기서는 바로 반환.
+            if (_init == false)
+            {
+                Init();
+                return;
+            }
+
             SetArmor(Gameobjects.HeadwearSlot, Define.ArmorType.Headwear);
             SetArmor(Gameobjects.FaceCoverSlot, Define.ArmorType.FaceCover);
             SetArmor(Gameobjects.HeadsetSlot, Define.ArmorType.Headset);

@@ -66,6 +66,9 @@ public partial class UI_ShopPopup
     {
         RefreshDealButtonInteractable();
 
+        // 구매 모드에서는 합계 텍스트/버튼 문구를 건드리지 않는다. (Open → ClearSellStaging이 0원으로 덮어쓰던 원인)
+        if (IsSellMode == false) return;
+
         int total = 0;
         foreach (UI_GridItem gi in _sellStaging)
         {

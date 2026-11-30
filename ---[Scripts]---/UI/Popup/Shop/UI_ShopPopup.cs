@@ -110,6 +110,12 @@ public partial class UI_ShopPopup : UI_Popup
     int _maxQuantity = 1;
     int _purchaseLimitRemaining = -1;
 
+    // 상인이 바뀌어도 유지할 표시 상태
+    ItemData _limitInfoItem;                 // 구매 현황 패널이 보여줄 아이템(선택/구매/제한 도달 시 갱신)
+    int _lastBuyTotal;                       // 마지막 구매 합계
+    Define.Currency _lastBuyCurrency;
+    bool _hasLastBuyTotal;
+
     // 판매 관련
     List<UI_GridItem> _sellStaging = new List<UI_GridItem>();
     Dictionary<UI_GridItem, GameObject> _sellChipByGridItem = new Dictionary<UI_GridItem, GameObject>();
@@ -202,6 +208,7 @@ public partial class UI_ShopPopup : UI_Popup
 
         ClearSellStaging();
         SetMode(true);
+        RefreshPurchaseLimitPanel();   // 새 상인 기준으로 같은 아이템의 구매 현황을 다시 표시
 
         PrepareShopStashGrid();
 
@@ -246,6 +253,7 @@ public partial class UI_ShopPopup : UI_Popup
         {
             // 판매 모드에서 돌아왔을 때 거래 버튼 문구가 "판매"로 남지 않도록 되돌린다.
             SetText(Texts.DealButtonText, "구매");
+            ShowLastBuyTotal();   // 판매 합계/상인 전환으로 0이 되지 않도록 마지막 구매 합계를 복원
         }
         else
         {

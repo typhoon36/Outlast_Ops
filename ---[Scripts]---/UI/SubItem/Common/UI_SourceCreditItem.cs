@@ -27,6 +27,9 @@ namespace Scripts.UI.SubItem
 
         public void SetInfo(Sprite preview, string sourceText)
         {
+            // MakeSubItem 직후에는 Start()(→Init)가 아직 실행되지 않아 바인딩이 비어 있다. 직접 초기화한다.
+            if (_init == false) Init();
+
             Image previewImage = GetImage((int)Images.PreviewImage);
             if (previewImage != null)
             {

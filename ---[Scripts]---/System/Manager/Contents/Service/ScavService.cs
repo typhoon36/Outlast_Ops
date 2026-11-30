@@ -41,6 +41,11 @@ public class ScavService
     bool _hasBackup;
 
     /// <summary>
+    /// 추첨에 성공했는지 여부입니다. (데이터 미로드 상태의 빈 결과가 캐시되는 것을 막는다)
+    /// </summary>
+    bool _rolledOk;
+
+    /// <summary>
     /// 맵 선택 화면에서 미리 추첨한 스캐브 무기입니다. 레이드 시작 시 그대로 지급됩니다.
     /// </summary>
     WeaponItemData _pendingWeapon;
@@ -117,7 +122,8 @@ public class ScavService
     /// </summary>
     void EnsureRolled()
     {
-        if (_pendingArmor != null)
+        // 이미 성공적으로 추첨했다면 그대로 사용한다.
+        if (_pendingArmor != null && _rolledOk)
         {
             return;
         }
@@ -128,16 +134,32 @@ public class ScavService
         _pendingArmor =
             new Dictionary<Define.ArmorType, ArmorItemData>();
 
+        bool anyRolled = false;
+
         foreach (Define.ArmorType type in
                  Enum.GetValues(typeof(Define.ArmorType)))
         {
-            if (type == Define.ArmorType.Unknown)
+            if (type == Define.ArmorType.Unknown ||
+                type == Define.ArmorType.MaxCount)
             {
                 continue;
             }
 
-            _pendingArmor[type] =
-                RollRandomArmor(type);
+            ArmorItemData rolled = RollRandomArmor(type);
+
+            if (rolled != null)
+            {
+                _pendingArmor[type] = rolled;
+                anyRolled = true;
+            }
+        }
+
+        // 아이템 데이터가 아직 없으면 결과를 확정하지 않는다. (다음 호출 때 다시 추첨)
+        _rolledOk = anyRolled;
+
+        if (anyRolled == false)
+        {
+            Debug.LogWarning("[ScavService] 방어구 추첨 실패: 아이템 데이터가 로드되지 않았습니다.");
         }
     }
 
@@ -165,6 +187,7 @@ public class ScavService
         // 다음 스캐브 런은 새로 추첨한다.
         _pendingWeapon = null;
         _pendingArmor = null;
+        _rolledOk = false;
     }
 
     /// <summary>

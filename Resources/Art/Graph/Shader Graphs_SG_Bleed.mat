@@ -42,7 +42,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _InnerRadius: 0.55
-    - _Intensity: 1
+    - _Intensity: 0
     - _OuterRadius: 1.15
     - _PulseSpeed: 6
     m_Colors:

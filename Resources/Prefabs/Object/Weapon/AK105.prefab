@@ -17925,7 +17925,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.Contents.Controllers.Player.Weapon.WeaponController
   _displayName: AK-105
-  _displayIcon: {fileID: -3160455039931705741, guid: 09ce67ed4687d6d4cb325e7b09ab3bac, type: 3}
+  _displayIcon: {fileID: 21300000, guid: 09ce67ed4687d6d4cb325e7b09ab3bac, type: 3}
   _weaponItemId: 2004
   tacWeaponSettings: {fileID: 11400000, guid: 61f858adfae7dc2488fd62db9da026ab, type: 2}
   gunRightHandPose:

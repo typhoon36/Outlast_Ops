@@ -45,8 +45,6 @@ namespace Scripts.UI.Scene
             GameObject parent = GetObject((int)Gameobjects.MapLayoutGroup);
             if (parent == null) return;
 
-            _slots.Clear();
-
             foreach (UI_MapSlot slot in parent.GetComponentsInChildren<UI_MapSlot>(true))
             {
                 slot.Init(); // Start() 전이라도 Bind 완료 보장 (이미 Init이면 무시됨)

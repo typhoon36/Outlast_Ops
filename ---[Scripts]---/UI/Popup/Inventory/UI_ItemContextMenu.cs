@@ -3,6 +3,7 @@ using Scripts.Controller.Player;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 /*
  * UI_ItemContextMenu -  슬롯 클릭 컨텍스트 메뉴
@@ -31,6 +32,7 @@ public class UI_ItemContextMenu : UI_Popup
 
     enum Gameobjects
     {
+        TouchBlock,   // 화면 전체를 덮는 투명 이미지. 메뉴 바깥을 누르면 닫는다.
         Panel,
     }
 
@@ -53,6 +55,7 @@ public class UI_ItemContextMenu : UI_Popup
     static UI_ItemContextMenu _current;
 
     ItemContextInfo _info;
+    bool _openRequested;   // Open이 Init보다 먼저 불렸는지(첫 생성 직후 호출) 구분
 
     public override bool Init()
     {
@@ -73,11 +76,31 @@ public class UI_ItemContextMenu : UI_Popup
         GetButton((int)Buttons.SearchButton).onClick.AddListener(OnClickSearch);
         GetButton((int)Buttons.DiscardButton).onClick.AddListener(OnClickDiscard);
 
-        Managers.UI.ClosePopupUI(this);
+        BindTouchBlock();
+
+        // 미리 만들어 둔 인스턴스만 숨긴다. 열기 요청으로 막 생성된 경우에는 닫으면 안 된다.
+        if (_openRequested == false)
+            Managers.UI.ClosePopupUI(this);
 
         return true;
     }
 
+
+    // TouchBlock(전체 화면 투명 이미지)을 눌렀을 때 메뉴를 닫는다.
+    // EventTrigger를 쓰면 좌/우/휠 클릭 모두 받을 수 있고, Button처럼 눌림 전환 효과도 없다.
+    // 프리팹에 TouchBlock이 없으면 건너뛴다. (Bind 실패 로그는 UI_Base가 남김)
+    void BindTouchBlock()
+    {
+        GameObject block = GetObject((int)Gameobjects.TouchBlock);
+        if (block == null) return;
+
+        EventTrigger trigger = block.GetComponent<EventTrigger>();
+        if (trigger == null) trigger = block.AddComponent<EventTrigger>();
+
+        EventTrigger.Entry entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+        entry.callback.AddListener(_ => Close());
+        trigger.triggers.Add(entry);
+    }
 
     public static void OpenFor(ItemContextInfo info, Vector2 screenPos)
     {
@@ -95,6 +118,10 @@ public class UI_ItemContextMenu : UI_Popup
 
     void Open(ItemContextInfo info, Vector2 screenPos)
     {
+        // ShowPopupUI 직후에는 Start()(→Init)가 아직 실행되지 않아 바인딩이 비어 있다. 직접 초기화한다.
+        _openRequested = true;
+        if (_init == false) Init();
+
         _info = info;
 
         Managers.UI.OnPopupUI(this);
@@ -112,18 +139,25 @@ public class UI_ItemContextMenu : UI_Popup
         bool isWeapon = _info.item is WeaponItemData;
         bool isEquipment = _info.item is EquipmentData;
 
-        GetButton((int)Buttons.ReloadButton).interactable = isWeapon;
-        GetButton((int)Buttons.EquipButton).interactable = isEquipment;
-        GetButton((int)Buttons.RepairButton).interactable = _info.item is IRepairable;
-        GetButton((int)Buttons.InsureButton).interactable = isEquipment && !_info.item.isInsured;
+        SetInteractable(Buttons.ReloadButton, isWeapon);
+        SetInteractable(Buttons.EquipButton, isEquipment);
+        SetInteractable(Buttons.RepairButton, _info.item is IRepairable);
+        SetInteractable(Buttons.InsureButton, isEquipment && !_info.item.isInsured);
         // 퀘스트 아이템과 보안 컨테이너는 버릴 수 없다.
-        GetButton((int)Buttons.DiscardButton).interactable =
+        SetInteractable(Buttons.DiscardButton,
             !_info.item.isQuestItem &&
-            !(_info.item is ArmorItemData ar && ar.armorType == Define.ArmorType.SecureContainer);
+            !(_info.item is ArmorItemData ar && ar.armorType == Define.ArmorType.SecureContainer));
 
         TextMeshProUGUI equipText = GetText((int)Texts.EquipButtonText);
         if (equipText != null)
             equipText.text = _info.IsEquippedSource ? Loc.Get("해제하기") : Loc.Get("착용하기");
+    }
+
+    // 프리팹에서 버튼이 빠졌거나 이름이 달라도 NullReference 없이 건너뛴다. (Bind 실패 로그는 UI_Base가 남김)
+    void SetInteractable(Buttons button, bool value)
+    {
+        var target = GetButton((int)button);
+        if (target != null) target.interactable = value;
     }
 
     void Close() => Managers.UI.ClosePopupUI(this);

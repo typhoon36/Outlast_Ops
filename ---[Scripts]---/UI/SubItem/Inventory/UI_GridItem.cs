@@ -105,7 +105,7 @@ public class UI_GridItem : MonoBehaviour,
     // 수색 중 표시: 회전 로딩 아이콘 + 남은 시간(m:ss)
     const float SpinnerDegreesPerSecond = 180f;
     static Sprite s_spinnerSprite;          // 코드로 만든 링 스프라이트(전 인스턴스 공유)
-    Text _unsearchedLabelText;
+    TextMeshProUGUI _unsearchedLabelText;
     RectTransform _spinner;
     TextMeshProUGUI _remainingTimeText;
 
@@ -449,7 +449,7 @@ public class UI_GridItem : MonoBehaviour,
     /// </summary>
     void CreateUnsearchedLabel()
     {
-        Text label = CreateText(_unsearchedLabel, 10, _unsearchedOverlay.transform);
+        TextMeshProUGUI label = CreateText(_unsearchedLabel, 10, _unsearchedOverlay.transform);
         _unsearchedLabelText = label;
         label.rectTransform.anchorMin = Vector2.zero;
         label.rectTransform.anchorMax = Vector2.one;
@@ -495,7 +495,7 @@ public class UI_GridItem : MonoBehaviour,
         _cancelButton = buttonObject.GetComponent<Button>();
         _cancelButton.onClick.AddListener(CancelSearch);
 
-        Text label = CreateText("X", 10, buttonObject.transform);
+        TextMeshProUGUI label = CreateText("X", 10, buttonObject.transform);
         label.raycastTarget = false;
         label.rectTransform.anchorMin = Vector2.zero;
         label.rectTransform.anchorMax = Vector2.one;
@@ -535,6 +535,7 @@ public class UI_GridItem : MonoBehaviour,
         timeRect.offsetMax = Vector2.zero;
 
         _remainingTimeText = timeGo.GetComponent<TextMeshProUGUI>();
+        _remainingTimeText.font = GetUIFont();   // 지정하지 않으면 TMP 기본 폰트가 붙는다
         _remainingTimeText.alignment = TextAlignmentOptions.Center;
         _remainingTimeText.color = Color.white;
         _remainingTimeText.enableAutoSizing = true;
@@ -600,16 +601,46 @@ public class UI_GridItem : MonoBehaviour,
         return s_spinnerSprite;
     }
 
-    Text CreateText(string content, int size, Transform parent)
+    // 프로젝트 공용 폰트(SCDream6 SDF). Resources 폴더 기준 경로, 확장자(.asset) 제외.
+    // 폰트를 Art/Fonts 바로 아래로 옮겼든, S-Core_Dream_OTF 하위 폴더에 두었든 찾도록 순서대로 시도한다.
+    static readonly string[] UIFontPaths =
     {
-        GameObject go = new GameObject("Text", typeof(RectTransform), typeof(Text));
+        "Art/Fonts/SCDream6 SDF",
+        "Art/Fonts/S-Core_Dream_OTF/SCDream6 SDF",
+    };
+    static TMP_FontAsset s_uiFont;
+
+    static TMP_FontAsset GetUIFont()
+    {
+        if (s_uiFont != null) return s_uiFont;
+
+        foreach (string path in UIFontPaths)
+        {
+            s_uiFont = Resources.Load<TMP_FontAsset>(path);
+            if (s_uiFont != null) return s_uiFont;
+        }
+
+        Debug.LogWarning("[UI_GridItem] SCDream6 SDF를 Resources/Art/Fonts 아래에서 찾지 못했습니다.");
+        return null;
+    }
+
+    // 레거시 Text(LegacyRuntime.ttf)는 한글 글리프가 없어 □로 나오므로 TMP + SCDream6 SDF를 사용한다.
+    TextMeshProUGUI CreateText(string content, int size, Transform parent)
+    {
+        GameObject go = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
         go.transform.SetParent(parent, false);
-        Text t = go.GetComponent<Text>();
+
+        TextMeshProUGUI t = go.GetComponent<TextMeshProUGUI>();
+        TMP_FontAsset font = GetUIFont();
+        if (font != null) t.font = font;
         t.text = content;
-        t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
         t.fontSize = size;
-        t.alignment = TextAnchor.MiddleCenter;
+        t.enableAutoSizing = true;          // 좁은 칸(그리드 1칸)에서 글자가 넘치지 않게 축소
+        t.fontSizeMin = 4f;
+        t.fontSizeMax = size;
+        t.alignment = TextAlignmentOptions.Center;
         t.color = Color.white;
+        t.raycastTarget = false;            // 클릭은 부모(UI_GridItem)가 받는다
         return t;
     }
 
