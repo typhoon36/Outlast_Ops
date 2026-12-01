@@ -2079,6 +2079,7 @@ GameObject:
   - component: {fileID: 512180994553573210}
   - component: {fileID: 2088133175056508721}
   - component: {fileID: 7672732454913409520}
+  - component: {fileID: 1685789358703856260}
   m_Layer: 5
   m_Name: MailGrid
   m_TagString: Untagged
@@ -2145,6 +2146,32 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.ContentSizeFitter
   m_HorizontalFit: 0
   m_VerticalFit: 2
+--- !u!114 &1685789358703856260
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5457757340725297672}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59f8146938fff824cb5fd77236b75775, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.VerticalLayoutGroup
+  m_Padding:
+    m_Left: 0
+    m_Right: 0
+    m_Top: 0
+    m_Bottom: 0
+  m_ChildAlignment: 0
+  m_Spacing: 0
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 1
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 1
+  m_ChildScaleWidth: 0
+  m_ChildScaleHeight: 0
+  m_ReverseArrangement: 0
 --- !u!1 &5623840971486107337
 GameObject:
   m_ObjectHideFlags: 0
@@ -3445,6 +3472,7 @@ GameObject:
   - component: {fileID: 471429968380185894}
   - component: {fileID: 8425723192023481699}
   - component: {fileID: 6653652063487155357}
+  - component: {fileID: 3310900123827724833}
   m_Layer: 5
   m_Name: StashGrid
   m_TagString: Untagged
@@ -3485,7 +3513,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UI_GridContainer
   _cols: 16
   _rows: 20
-  _cellSize: 64
+  _cellSize: 128
   _cellSpacing: 0
   _cellImagePrefab: {fileID: 171594256474448856, guid: 713f0e1fa31c9c447a6d5ea567d11508, type: 3}
   _gridItemPrefab: {fileID: 3007325392210387421, guid: cbf1077c007e8f848b506c7d69d52bf3, type: 3}
@@ -3511,6 +3539,32 @@ MonoBehaviour:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.ContentSizeFitter
   m_HorizontalFit: 0
   m_VerticalFit: 2
+--- !u!114 &3310900123827724833
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8371964510272833531}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 59f8146938fff824cb5fd77236b75775, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.VerticalLayoutGroup
+  m_Padding:
+    m_Left: 0
+    m_Right: 0
+    m_Top: 0
+    m_Bottom: 0
+  m_ChildAlignment: 0
+  m_Spacing: 0
+  m_ChildForceExpandWidth: 1
+  m_ChildForceExpandHeight: 1
+  m_ChildControlWidth: 1
+  m_ChildControlHeight: 1
+  m_ChildScaleWidth: 0
+  m_ChildScaleHeight: 0
+  m_ReverseArrangement: 0
 --- !u!1 &8425506550703355007
 GameObject:
   m_ObjectHideFlags: 0

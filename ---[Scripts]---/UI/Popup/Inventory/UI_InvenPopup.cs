@@ -148,6 +148,30 @@ public class UI_InvenPopup : UI_Popup
     }
 
     /// <summary>
+    /// 상점 등 다른 UI에서 스태시에 들어온 아이템을 이 팝업의 스태시 그리드에도 즉시 반영한다.
+    /// 이 팝업은 닫혀 있어도(풀 반납) 그리드가 유지되고, 닫힐 때(OnDestroy) 그리드 내용으로 데이터를 덮어쓰므로
+    /// 여기에 반영하지 않으면 구매한 아이템이 저장 데이터에서 사라진다.
+    /// </summary>
+    public void SyncStashAdd(ItemData item)
+    {
+        if (item == null || _playerStashGrid.IsNull()) return;
+        if (_playerStashGrid.FindGridItem(item) != null) return;   // 이미 있으면 중복 추가 금지
+
+        _playerStashGrid.TryAdd(item);
+    }
+
+    /// <summary>
+    /// 상점에서 판매한 아이템을 이 팝업의 스태시 그리드에서도 즉시 제거한다. (판 아이템이 되살아나는 것 방지)
+    /// </summary>
+    public void SyncStashRemove(ItemData item)
+    {
+        if (item == null || _playerStashGrid.IsNull()) return;
+
+        UI_GridItem gridItem = _playerStashGrid.FindGridItem(item);
+        if (gridItem != null) _playerStashGrid.RemoveItem(gridItem);
+    }
+
+    /// <summary>
     /// 스태시 그리드를 Managers.Game.InvenItem 기준으로 다시 채운다.
     /// 상점에서 구매/판매한 결과가 팝업이 닫혀 있던 동안 이 그리드에 반영되지 않기 때문에 필요하다.
     /// </summary>

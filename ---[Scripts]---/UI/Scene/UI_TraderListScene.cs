@@ -1,17 +1,20 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using Scripts.UI.SubItem;
-using UnityEngine.UI;
 
 namespace Scripts.UI.Scene
 {
     /*
      * File: UI_TraderListScene.cs
-     * Desc : 거래소 UI 씬
+     * Desc : 거래소(상인 목록) 씬 UI
      */
     public class UI_TraderListScene : UI_Scene
     {
-        enum Gameobjects {  TraderLayoutGroup,  }
-        enum Buttons { ExitButton, }
+        enum Gameobjects
+        {
+            TraderLayoutGroup,
+        }
+        enum Buttons { ExitButton }
 
         public override bool Init()
         {
@@ -20,13 +23,9 @@ namespace Scripts.UI.Scene
             BindObject(typeof(Gameobjects));
             BindButton(typeof(Buttons));
 
-            GetButton((int)Buttons.ExitButton).GetComponent<Button>().onClick.AddListener(() =>
-            {
-                Managers.UI.ClosePopupUI();
-                UnityEngine.SceneManagement.SceneManager.LoadScene("Title");
-            });
-
+            GetButton((int)Buttons.ExitButton).onClick.AddListener(() => Managers.Scene.LoadScene(Define.Scene.Title));
             LoadTraders();
+            UI_BottomMenuBar.Create(transform);
 
             return true;
         }
@@ -34,12 +33,9 @@ namespace Scripts.UI.Scene
         void LoadTraders()
         {
             GameObject traderGroup = GetObject((int)Gameobjects.TraderLayoutGroup);
-
             if (traderGroup == null) return;
 
-            var traders = Managers.Data.Traders;
-
-            foreach (TraderData trader in traders)
+            foreach (TraderData trader in Managers.Data.Traders)
             {
                 UI_TraderSlot slot = Managers.UI.MakeSubItem<UI_TraderSlot>(traderGroup.transform);
                 slot.SetInfo(trader);

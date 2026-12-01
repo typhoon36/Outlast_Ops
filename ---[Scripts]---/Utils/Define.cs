@@ -52,14 +52,12 @@ public static class Define
     {
         Unknown, RaidEnd,
         Inventory, Info,
-        SkillUI, Menu,
-        TraderList, Shop,
+        Menu, Shop,
         Quest, QuestTracker,
         ItemDetail, ItemContext,
         WeaponMod, Messenger,
         RewardReceived, Repair,
         Insurance, Treatment, Max,
-
     }
 
     /// <summary> 몬스터 타입 </summary>
@@ -78,6 +76,8 @@ public static class Define
         Vitality,
         Immunity,
         Health,
+        Metabolism,
+        Attention,
     }
 
     /// <summary>퀘스트(임무) 타입</summary>
@@ -235,7 +235,6 @@ public static class Define
         Title,
         Stash,
         TraderList,
-        Shop,
         MapSelect,
         Game,
     }

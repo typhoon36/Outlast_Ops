@@ -98,17 +98,17 @@ namespace Scripts.UI.SubItem
 
             // 리그/배낭 내용물 칸은 "그 슬롯에 아이템이 장착돼 있을 때만" 옆에 표시한다.
             Managers.Game.Inventory.CurrentArmor.TryGetValue(Define.ArmorType.Vest, out ArmorItemData rigGear);
-            bool rigEquipped = rigGear != null && !rigGear.IsNull();
+            bool rigEquipped = rigGear != null && !rigGear.IsNull() && rigGear.id != 0;
             SetRowActive(_rigContentRow, rigEquipped);
             if (rigEquipped) BuildContentRow(_rigContentRow, Managers.Game.RigItem);
 
             Managers.Game.Inventory.CurrentArmor.TryGetValue(Define.ArmorType.Backpack, out ArmorItemData backpackGear);
-            bool backpackEquipped = backpackGear != null && !backpackGear.IsNull();
+            bool backpackEquipped = backpackGear != null && !backpackGear.IsNull() && backpackGear.id != 0;
             SetRowActive(_backpackContentRow, backpackEquipped);
             if (backpackEquipped) BuildContentRow(_backpackContentRow, Managers.Game.BackpackItem);
 
             Managers.Game.Inventory.CurrentArmor.TryGetValue(Define.ArmorType.SecureContainer, out ArmorItemData pouchGear);
-            bool pouchEquipped = pouchGear != null && !pouchGear.IsNull();
+            bool pouchEquipped = pouchGear != null && !pouchGear.IsNull() && pouchGear.id != 0;
             SetRowActive(_pouchContentRow, pouchEquipped);
             if (pouchEquipped) BuildContentRow(_pouchContentRow, Managers.Game.PouchItem);
 

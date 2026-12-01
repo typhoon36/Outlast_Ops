@@ -203,6 +203,7 @@ public partial class UI_ShopPopup
             {
                 // 상점의 스태시 그리드는 UI 사본이라 데이터(InvenItem)에 직접 반영해야 스태시 화면에서 보인다.
                 Managers.Game.AddInvenItem(purchased);
+                SyncInvenStash(purchased, true);   // 인벤토리 팝업의 스태시 그리드에도 즉시 반영
                 added = true;
             }
             else if (stashContainer == null)

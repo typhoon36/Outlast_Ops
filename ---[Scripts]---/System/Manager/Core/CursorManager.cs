@@ -96,7 +96,6 @@ public class CursorManager
             case Define.Popup.Repair:
             case Define.Popup.Insurance:
             case Define.Popup.Inventory:
-            case Define.Popup.SkillUI:
             default:
                 return CursorType.Default;
 

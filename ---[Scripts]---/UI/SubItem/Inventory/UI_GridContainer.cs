@@ -380,7 +380,7 @@ public class UI_GridContainer : MonoBehaviour, IDropHandler
         }
 
         if (source != null && source.IsLootSource && !IsLootSource)
-            item.isFoundInRaid = true;
+            Managers.Game.Stats.OnItemLooted(item);   // isFoundInRaid 설정 + 최초 획득 경험치
 
         AddItem(item, cell.x, cell.y, rotated);
 

@@ -167,6 +167,21 @@ public class UI_SkillPanel : UI_Base
                     exp = Managers.Game.VitalitySkillExp;
                 }
                 return;
+
+            case StatsService.SKILL_ID_METABOLISM:
+                {
+                    level = Managers.Game.MetabolismSkillLevel;
+                    exp = Managers.Game.MetabolismSkillExp;
+                }
+                return;
+
+            case StatsService.SKILL_ID_ATTENTION:
+                {
+                    level = Managers.Game.AttentionSkillLevel;
+                    exp = Managers.Game.AttentionSkillExp;
+                    bonusText = Loc.Format("수색 속도 +{0}%", level * 2);
+                }
+                return;
         }
 
         // 신진대사와 주의력도 전용 성장 데이터를 사용합니다.

@@ -41,15 +41,18 @@ public partial class UI_ShopPopup
         {
             UI_GridContainer.PlayerCarriedContainers.Remove(stashContainer);
         }
+    }
 
-        // 상점에서 사고판 결과(InvenItem)를 인벤토리 팝업의 스태시 그리드에 다시 반영한다.
-        // 팝업은 닫혀 있는 동안 갱신되지 않아서, 이걸 하지 않으면 구매한 아이템이 스태시에 안 보이고
-        // 판 아이템이 되살아난다.
+    // 상점의 스태시 그리드는 인벤토리 팝업 스태시의 UI 사본이다. 구매/판매는 사본에서 일어나므로,
+    // 닫기 경로(나가기 버튼, 하단 메뉴, 뒤로 버튼, 씬 전환 등)와 상관없이 결과가 유지되도록
+    // 거래가 일어난 즉시 인벤토리 팝업의 스태시 그리드에도 같은 변경을 반영한다.
+    static void SyncInvenStash(ItemData item, bool added)
+    {
         UI_InvenPopup inven = UI_InvenPopup.Instance;
-        if (inven.IsNull() == false)
-        {
-            inven.ReloadStashFromData();
-        }
+        if (inven.IsNull() == true) return;
+
+        if (added) inven.SyncStashAdd(item);
+        else inven.SyncStashRemove(item);
     }
 
     UI_GridContainer GetStashContainer()

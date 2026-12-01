@@ -73,7 +73,7 @@ namespace Scripts.UI.Scene
 
 
         // 거래(상인 목록) 버튼
-        void OnClickShopButton() => Managers.UI.ShowPopupUI<UI_TraderListPopup>();
+        void OnClickShopButton() => Managers.Scene.LoadScene(Define.Scene.TraderList);
 
         // 스태시 버튼
         void OnClickCharacterButton() => Managers.Scene.LoadScene(Define.Scene.Stash);

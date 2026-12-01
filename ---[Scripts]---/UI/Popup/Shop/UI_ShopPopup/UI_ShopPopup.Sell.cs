@@ -121,8 +121,10 @@ public partial class UI_ShopPopup
             if (gridItem == null || gridItem.Item == null) continue;
 
             earnAmount += Managers.Game.GetSellPrice(CurrentTrader, gridItem.Item);
-            Managers.Game.RemoveInvenItem(gridItem.Item);
+            ItemData soldItem = gridItem.Item;
+            Managers.Game.RemoveInvenItem(soldItem);
             gridItem.Container?.RemoveItem(gridItem);
+            SyncInvenStash(soldItem, false);   // 인벤토리 팝업의 스태시 그리드에서도 제거
         }
 
         return earnAmount;

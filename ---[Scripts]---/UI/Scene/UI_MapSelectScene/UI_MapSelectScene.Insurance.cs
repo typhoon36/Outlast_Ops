@@ -18,8 +18,8 @@ namespace Scripts.UI.Scene
         UI_InsuranceEquipmentPreview _equipmentPreview;
 
         // 회수 소요시간 라벨 기준(초)
-        const float FastCollectMaxSec = 1800f;
-        const float NormalCollectMaxSec = 7200f;
+        const float FastCollectMaxSec = 18000f;
+        const float NormalCollectMaxSec = 72000f;
 
         #region === Panel & Tabs ===
         void ShowInsurancePanel()
@@ -152,7 +152,7 @@ namespace Scripts.UI.Scene
 
             SetText(Texts.InsuranceReturnTimeText, Loc.Format("회수 시간: {0}시간", Mathf.CeilToInt(delaySec / 3600f)));
             SetText(Texts.InsuranceCollectSpeedText, Loc.Format("회수 소요시간: {0}", speedLabel));
-            SetText(Texts.InsuranceWalletText, $"{Managers.Game.GetCurrency(trader.preferredCurrency):N0}");
+            SetText(Texts.InsuranceWalletText, Loc.Format($"창고{{0:N0}} : \n", Managers.Game.GetCurrency(trader.preferredCurrency)));
         }
 
         List<TraderData> FilterTraders(System.Func<TraderData, bool> predicate)
@@ -178,14 +178,11 @@ namespace Scripts.UI.Scene
         static bool IsInsurableType(ItemData item)
         {
             if (item == null) return false;
-            // 무기/방어구(부위)/탄창 자체는 보험 가능한 "기어".
+            // 무기/방어구(부위)/탄창 자체는 보험 가능
             if (item is WeaponItemData) return true;
-            if (item is ArmorItemData) return true;
-            //if (item is ModItemData) return true;
-            if (item is MagazineItemData) return true; // 탄창 자체는 보험 가능(장전된 탄약은 별개로 항상 불가)
+            else if (item is ArmorItemData) return true;
+            else if (item is MagazineItemData) return true;
 
-            // UseItemData(식음료/의료), JunkItemData(잡화), AmmoItemData(탄약), KeyItemData(열쇠) -
-            // 원작에서 전부 보험 불가능한 소모품/인텔/컨테이너 취급.
             return false;
         }
 
@@ -212,22 +209,29 @@ namespace Scripts.UI.Scene
             AddIfEquipped(insurable, Managers.Game.CurrentWeapon);
             AddIfEquipped(insurable, Managers.Game.SecondaryWeapon);
 
-            // 권총(권총집). 원작에서도 권총은 보험 가능 - 주무기와 동일하게 취급.
+            // 권총(권총집). 권총은 보험 가능 - 주무기와 동일하게 취급.
             // 근접무기는 데이터 필드가 없어 여전히 미포함(요구사항).
             AddIfEquipped(insurable, Managers.Game.PistolWeapon);
 
             foreach (var kv in Managers.Game.Inventory.CurrentArmor)
             {
-                // 파우치(보안 컨테이너)는 원작에서 보험에 가입할 수 없다.
+                // 파우치(보안 컨테이너)는 보험에 가입할 수 없다.
                 if (kv.Key == Define.ArmorType.SecureContainer) continue;
                 AddIfEquipped(insurable, kv.Value);
             }
         }
 
+        // 장착하지 않은 슬롯은 null이 아니라 id 0인 빈 데이터로 남는다(JsonUtility가 null 필드를 기본 객체로 복원).
+        // 이런 빈 데이터는 보험 목록에 올리지 않는다.
+        static bool IsEmptyGear(ItemData item)
+        {
+            return item == null || item.IsNull() || item.id == 0;
+        }
+
         static void AddIfEquipped(List<(ItemData, int)> insurable, ItemData item)
         {
-            if (item != null && !item.IsNull())
-                insurable.Add((item, 0));
+            if (IsEmptyGear(item)) return;
+            insurable.Add((item, 0));
         }
 
         void AddInsurableContents(List<(ItemData, int)> insurable, Dictionary<int, ItemData> source)
@@ -235,7 +239,7 @@ namespace Scripts.UI.Scene
             if (source == null) return;
             foreach (ItemData item in source.Values)
             {
-                if (item == null || item.IsNull()) continue;
+                if (IsEmptyGear(item)) continue;
                 if (!IsInsurableType(item)) continue;
 
                 insurable.Add((item, 0));
@@ -292,7 +296,7 @@ namespace Scripts.UI.Scene
                     total += Managers.Game.GetInsuranceCost(slot.Item, _selectedInsuranceTrader);
             }
 
-            SetText(Texts.InsuranceTotalCostText, $"{total:N0}");
+            SetText(Texts.InsuranceTotalCostText, Loc.Format($"비용 : \n {0:N0}", total));
             SetText(Texts.InsuranceSelectedCountText, Loc.Format("{0}개의 아이템이 선택됨", checkedCount));
         }
 

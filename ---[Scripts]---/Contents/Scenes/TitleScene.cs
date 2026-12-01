@@ -15,9 +15,6 @@ namespace Scripts.Contents.Scenes
             SceneType = Define.Scene.Title;
 
             Managers.UI.ShowSceneUI<UI_TitleScene>();
-
-            //TODO : 배경음 설정(인레이드나 설정에서 오프하지않는이상 들려야함)
-
         }
 
         public override void Clear() { }
