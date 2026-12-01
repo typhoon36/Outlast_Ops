@@ -4,6 +4,7 @@ using Scripts.Contents.Controllers.Player.Weapon;
 using Scripts.UI.SubItem;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 
@@ -118,7 +119,10 @@ namespace Scripts.UI.Scene
                 GetObject((int)Gameobjects.InteractSinglePanel).SetActive(false);
 
             if (GetObject((int)Gameobjects.InteractMultiPanel) != null)
+            {
+                EnsureInteractMultiLayout(GetObject((int)Gameobjects.InteractMultiPanel));
                 GetObject((int)Gameobjects.InteractMultiPanel).SetActive(false);
+            }
 
             GetObject((int)Gameobjects.ExtractListPanel)?.SetActive(false);
             PlayerInputHandler.OnExtractListRequested += ToggleExtractList;
@@ -156,6 +160,8 @@ namespace Scripts.UI.Scene
         {
             if (MissionManager.State != RaidState.InRaid) return;
 
+            HandlePopupHotkeys();
+
             // 탈출구 목록 자동 숨김
             if (_extractListVisible && Time.unscaledTime >= _extractListHideAt)
             {
@@ -187,6 +193,37 @@ namespace Scripts.UI.Scene
             RefreshAutoUI();
 
             RefreshStaminaBar();
+        }
+
+        // Tab(인벤토리)/ESC(메뉴)는 팝업 안의 Update()가 아니라 여기서 처리한다.
+        // 팝업은 Init() 끝에서 스스로 닫혀 풀로 반납(비활성)되기 때문에, 팝업 안의 Update()는
+        // 닫힌 뒤로 더 이상 실행되지 않아 키로 다시 열 수 없었다. (PlayScene은 레이드 내내 활성)
+        void HandlePopupHotkeys()
+        {
+            if (Managers.Game.IsDead) return;
+
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard != null && keyboard.tabKey.wasPressedThisFrame)
+                UI_InvenPopup.ToggleFromHotkey();
+
+            if (Input.GetKeyDown(KeyCode.Escape) && _menu.IsNull() == false)
+                _menu.HandleEscape();
+        }
+
+        // 다중 상호작용 패널에는 레이아웃 그룹이 없어서 행(1000x200)이 전부 같은 자리에 겹쳐 그려졌다.
+        // 프리팹에 레이아웃이 없으면 세로 배치 그룹을 붙여 행들이 패널 안에서 위아래로 나눠 차지하게 한다.
+        static void EnsureInteractMultiLayout(GameObject panel)
+        {
+            if (panel == null || panel.GetComponent<LayoutGroup>() != null) return;
+
+            VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.spacing = 8f;
+            layout.padding = new RectOffset(8, 8, 8, 8);
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = true;
         }
 
         // 설정의 HUD 표시 옵션을 반영한다. SetActive 대신 CanvasGroup 알파로 숨겨서
@@ -278,7 +315,7 @@ namespace Scripts.UI.Scene
             if (_cachedPlayer == null) // 최초 1회만 GetComponent, 이후 프레임은 캐시 재사용
                 _cachedPlayer = Managers.Game.GetPlayer()?.GetComponent<Scripts.Controller.Player.PlayerController>();
 
-            var weapon = _cachedPlayer?.GetActiveWeapon();
+            var weapon = _cachedPlayer?.GetActiveWeaponOrNull();
 
             if (weapon == null)
             {
@@ -308,7 +345,7 @@ namespace Scripts.UI.Scene
             if (_cachedPlayer == null)
                 _cachedPlayer = Managers.Game.GetPlayer()?.GetComponent<Scripts.Controller.Player.PlayerController>();
 
-            var weapon = _cachedPlayer?.GetActiveWeapon();
+            var weapon = _cachedPlayer?.GetActiveWeaponOrNull();
 
             if (weapon == null) // 맨손/무기 없음: 표시 비우기
             {
@@ -408,7 +445,7 @@ namespace Scripts.UI.Scene
 
             //무기 슬롯 선택 시 무기 변경
             Scripts.Controller.Player.PlayerController player = Managers.Game.GetPlayer()?.GetComponent<Scripts.Controller.Player.PlayerController>();
-            player?.OnSelectWeapon(key - 1);
+            player?.SelectWeaponSlot(key - 1);   // 1/2/3번 = 주무기1/주무기2/권총 (장착한 무기만)
         }
 
         // 상호작용 UI 관련
@@ -491,19 +528,27 @@ namespace Scripts.UI.Scene
             GetObject((int)Gameobjects.InteractMultiPanel)?.SetActive(false);
         }
 
-        // 무기 슬롯 UI 갱신
+        // 무기 슬롯 UI 갱신: 퀵슬롯 1/2/3번에 장착한 주무기1/주무기2/권총만 표시한다.
+        // (이전에는 weaponPrefabs 전체 10개를 1~10번에 표시해서 장착하지 않은 무기도 선택됐다)
         void RefreshWeaponSlots(int activeIndex)
         {
             var player = Managers.Game.GetPlayer()?.GetComponent<Scripts.Controller.Player.PlayerController>();
             if (player == null || player.Weapons == null) return;
 
-            for (int i = 0; i < player.Weapons.Count; i++)
+            for (int slotIndex = 0; slotIndex < Scripts.Controller.Player.PlayerController.WeaponSlotCount; slotIndex++)
             {
-                UI_QuickSlot slot = QuickBarList.Find(q => q.key == i + 1);
+                UI_QuickSlot slot = QuickBarList.Find(q => q.key == slotIndex + 1);
                 if (slot == null) continue;
 
-                var weapon = player.Weapons[i];
-                slot.SetWeaponInfo(weapon.DisplayName, weapon.DisplayIcon, i == activeIndex);
+                int weaponIndex = player.FindWeaponIndexForSlot(slotIndex);
+                if (weaponIndex < 0)
+                {
+                    slot.ClearWeaponInfo();   // 비어 있으면 퀵슬롯 아이템 배정을 다시 반영
+                    continue;
+                }
+
+                var weapon = player.Weapons[weaponIndex];
+                slot.SetWeaponInfo(weapon.DisplayName, weapon.DisplayIcon, weaponIndex == activeIndex);
             }
         }
 

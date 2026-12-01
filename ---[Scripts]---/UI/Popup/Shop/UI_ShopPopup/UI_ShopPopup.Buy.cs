@@ -195,13 +195,25 @@ public partial class UI_ShopPopup
                 FenceStockRules.ApplyCondition(purchased, cond); // Fence 중고 내구도 적용
             }
 
+            // 타르코프처럼 구매한 아이템은 스태시로 들어간다. 상점의 스태시 그리드를 먼저 쓰고,
+            // 그 그리드를 쓸 수 없을 때(없음)만 기존 휴대 그리드로 넘어간다.
             bool added = false;
-            foreach (UI_GridContainer container in UI_GridContainer.PlayerCarriedContainers)
+            UI_GridContainer stashContainer = GetStashContainer();
+            if (stashContainer != null && stashContainer.TryAdd(purchased))
             {
-                if (container.TryAdd(purchased))
+                // 상점의 스태시 그리드는 UI 사본이라 데이터(InvenItem)에 직접 반영해야 스태시 화면에서 보인다.
+                Managers.Game.AddInvenItem(purchased);
+                added = true;
+            }
+            else if (stashContainer == null)
+            {
+                foreach (UI_GridContainer container in UI_GridContainer.PlayerCarriedContainers)
                 {
-                    added = true;
-                    break;
+                    if (container.TryAdd(purchased))
+                    {
+                        added = true;
+                        break;
+                    }
                 }
             }
 

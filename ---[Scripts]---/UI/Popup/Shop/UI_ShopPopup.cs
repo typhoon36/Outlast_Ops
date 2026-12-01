@@ -152,7 +152,7 @@ public partial class UI_ShopPopup : UI_Popup
         return true;
     }
 
-    #region UI Helpers
+    #region === UI Helpers ===
     /// <summary>
     /// 바인딩된 텍스트가 있을 때만 문자열을 대입한다. (프리팹에 없는 텍스트는 건너뜀)
     /// </summary>

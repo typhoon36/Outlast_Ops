@@ -120,6 +120,17 @@ public class UI_QuickSlot : MonoBehaviour, IGridDropTarget, IBeginDragHandler, I
         if (selectedOutline != null) selectedOutline.SetActive(isSelected);
     }
 
+    // 무기 표시를 해제하고 저장된 퀵슬롯 아이템 배정(QuickSlotList)으로 되돌린다.
+    // 장착한 무기가 사라진 슬롯(주무기/권총 해제)에 호출한다.
+    public void ClearWeaponInfo()
+    {
+        if (isWeaponSlotReserved || !_isWeaponSlot) return;
+
+        _isWeaponSlot = false;
+        if (selectedOutline != null) selectedOutline.SetActive(false);
+        RestoreFromList();
+    }
+
     public void SetSelected(bool isSelected)
     {
         if (selectedOutline != null)
@@ -127,7 +138,6 @@ public class UI_QuickSlot : MonoBehaviour, IGridDropTarget, IBeginDragHandler, I
             selectedOutline.SetActive(isSelected);
         }
     }
-
 
     public void OnBeginDrag(PointerEventData eventData)
     {

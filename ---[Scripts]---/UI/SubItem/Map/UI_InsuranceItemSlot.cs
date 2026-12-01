@@ -44,6 +44,10 @@ namespace Scripts.UI.SubItem
         // 미가입/선택 탭에서는 null로 비워둠.
         public void SetInfo(ItemData item, int cost, bool alreadyInsured, System.Action<UI_InsuranceItemSlot, bool> onToggle, string traderName = null)
         {
+            // MakeSubItem 직후에는 Start()(=Init)가 아직 실행 전이라 텍스트/토글이 바인딩되지 않았다.
+            // 그대로 SetInfo를 하면 이름/비용이 비어 있는 "빈 줄"이 만들어지므로 먼저 Init()을 실행한다.
+            // (Init()은 두 번째 호출부터는 무시되므로 Start()와 겹쳐도 안전하다)
+            Init();
             _item = item;
             _onToggle = null; // 값 세팅 중 콜백 오발화 방지
 
@@ -78,6 +82,7 @@ namespace Scripts.UI.SubItem
         {
             get
             {
+                Init(); // 아직 Init()이 안 된 상태에서 IsChecked를 읽으면 null 참조 오류가 나므로 안전하게 Init()을 먼저 호출
                 Toggle toggle = GetObject((int)Gameobjects.SelectToggle)?.GetComponent<Toggle>();
                 return toggle != null && toggle.isOn;
             }
@@ -85,6 +90,7 @@ namespace Scripts.UI.SubItem
 
         public void SetChecked(bool value)
         {
+            Init(); // 아직 Init()이 안 된 상태에서 SetChecked를 호출하면 null 참조 오류가 나므로 안전하게 Init()을 먼저 호출
             Toggle toggle = GetObject((int)Gameobjects.SelectToggle)?.GetComponent<Toggle>();
 
             if (toggle == null || !toggle.interactable) return; // 이미 가입된 항목은 강제로도 못 바꿈

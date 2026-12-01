@@ -904,7 +904,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 912e2119c2f51c041bd0caea893628f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.UI.SubItem.UI_InsuranceGearSlot
-  icon: {fileID: 0}
+  icon: {fileID: 2115050490071047388}
 --- !u!1 &484016995751509789
 GameObject:
   m_ObjectHideFlags: 0
@@ -1473,8 +1473,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: -170.00293, y: 710}
-  m_SizeDelta: {x: -1459.9952, y: 150}
+  m_AnchoredPosition: {x: -36.128174, y: 710}
+  m_SizeDelta: {x: -639.7441, y: 150}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!114 &7669407138246252517
 MonoBehaviour:
@@ -1643,7 +1643,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 912e2119c2f51c041bd0caea893628f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.UI.SubItem.UI_InsuranceGearSlot
-  icon: {fileID: 0}
+  icon: {fileID: 5624242551111435310}
 --- !u!1 &726853836329216715
 GameObject:
   m_ObjectHideFlags: 0
@@ -2233,7 +2233,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 97.67871, y: -84.1615}
+  m_AnchoredPosition: {x: 97.67871, y: -760}
   m_SizeDelta: {x: 700, y: 250}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!222 &997595783860291171
@@ -2286,7 +2286,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 912e2119c2f51c041bd0caea893628f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.UI.SubItem.UI_InsuranceGearSlot
-  icon: {fileID: 0}
+  icon: {fileID: 108392116609501903}
 --- !u!1 &854772823133996816
 GameObject:
   m_ObjectHideFlags: 0
@@ -4243,14 +4243,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.5294118}
+  m_Color: {r: 0.8915093, g: 0.79832345, b: 0.35744467, a: 0.5294118}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 01281da44135bdf4498c7927b5681a5e, type: 3}
+  m_Sprite: {fileID: 21300000, guid: f52095ad6fd14a346a99a2c6748dd895, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -5002,14 +5002,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0.5294118}
+  m_Color: {r: 0.8915093, g: 0.79832345, b: 0.35744467, a: 0.5294118}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 01281da44135bdf4498c7927b5681a5e, type: 3}
+  m_Sprite: {fileID: 21300000, guid: f52095ad6fd14a346a99a2c6748dd895, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -5621,7 +5621,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 97.67871, y: -373.16162}
+  m_AnchoredPosition: {x: 97.67871, y: -1049.0001}
   m_SizeDelta: {x: 700, y: 250}
   m_Pivot: {x: 0, y: 0.5}
 --- !u!222 &2495873176501208251
@@ -5674,7 +5674,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 912e2119c2f51c041bd0caea893628f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.UI.SubItem.UI_InsuranceGearSlot
-  icon: {fileID: 0}
+  icon: {fileID: 3570105151126824683}
 --- !u!1 &2293259542945563218
 GameObject:
   m_ObjectHideFlags: 0
@@ -7952,7 +7952,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 375, y: 131}
+  m_AnchoredPosition: {x: 375, y: -1275}
   m_SizeDelta: {x: 536, y: 250}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &4316598943114952764
@@ -9824,7 +9824,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 375, y: -1218.9998}
+  m_AnchoredPosition: {x: 375, y: -2624.9998}
   m_SizeDelta: {x: 536, y: 250}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &427620901828111703
@@ -9888,7 +9888,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 464, y: -319}
+  m_AnchoredPosition: {x: 464, y: -1725}
   m_SizeDelta: {x: 714, y: 250}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &5915383807786019256
@@ -10828,7 +10828,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 263.56128, y: -84.1615}
+  m_AnchoredPosition: {x: 263.56128, y: -760}
   m_SizeDelta: {x: 250, y: 250}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7364509784335179486
@@ -10881,7 +10881,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 912e2119c2f51c041bd0caea893628f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.UI.SubItem.UI_InsuranceGearSlot
-  icon: {fileID: 0}
+  icon: {fileID: 1561533559970388370}
 --- !u!1 &4752133318865925040
 GameObject:
   m_ObjectHideFlags: 0
@@ -11530,7 +11530,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 912e2119c2f51c041bd0caea893628f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.UI.SubItem.UI_InsuranceGearSlot
-  icon: {fileID: 0}
+  icon: {fileID: 1506796507725306124}
 --- !u!1 &4906977749927148758
 GameObject:
   m_ObjectHideFlags: 0
@@ -12003,8 +12003,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 0.00012882338}
-  m_SizeDelta: {x: 0, y: 1712}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 300}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &8375795672998439633
 MonoBehaviour:
@@ -12910,7 +12910,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 912e2119c2f51c041bd0caea893628f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.UI.SubItem.UI_InsuranceGearSlot
-  icon: {fileID: 0}
+  icon: {fileID: 4235332287218312080}
 --- !u!1 &5718899562826681504
 GameObject:
   m_ObjectHideFlags: 0
@@ -13293,7 +13293,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 912e2119c2f51c041bd0caea893628f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.UI.SubItem.UI_InsuranceGearSlot
-  icon: {fileID: 0}
+  icon: {fileID: 4411728886095425841}
 --- !u!1 &5804712909549696181
 GameObject:
   m_ObjectHideFlags: 0
@@ -15498,7 +15498,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 912e2119c2f51c041bd0caea893628f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.UI.SubItem.UI_InsuranceGearSlot
-  icon: {fileID: 0}
+  icon: {fileID: 4765943558119858146}
 --- !u!1 &6656139117050506769
 GameObject:
   m_ObjectHideFlags: 0
@@ -19131,7 +19131,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 912e2119c2f51c041bd0caea893628f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Scripts.UI.SubItem.UI_InsuranceGearSlot
-  icon: {fileID: 0}
+  icon: {fileID: 6093270649274089186}
 --- !u!1 &7874370808938681371
 GameObject:
   m_ObjectHideFlags: 0
@@ -22118,8 +22118,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 0}
-  m_AnchoredPosition: {x: -170, y: 410}
-  m_SizeDelta: {x: -1460, y: 300}
+  m_AnchoredPosition: {x: -36.124146, y: 410}
+  m_SizeDelta: {x: -639.7502, y: 300}
   m_Pivot: {x: 0.5, y: 0}
 --- !u!222 &1582888637341944457
 CanvasRenderer:
@@ -23337,7 +23337,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 375, y: -769}
+  m_AnchoredPosition: {x: 375, y: -2175}
   m_SizeDelta: {x: 536, y: 250}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &261592847686600989
