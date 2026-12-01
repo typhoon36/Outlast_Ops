@@ -152,15 +152,7 @@ namespace Scripts.UI.SubItem
         {
             if (_traderData.IsNull() == true) return;
 
-            if (_ownerPopup is UI_TraderListPopup)
-            {
-                Managers.UI.ClosePopupUI(_ownerPopup);
-                UI_ShopPopup shopPopup = Managers.UI.ShowPopupUI<UI_ShopPopup>();
-                if (shopPopup.IsNull() == true) shopPopup = UI_ShopPopup.Instance; // 이미 떠있으면(Hide 상태) 재사용
-                if (shopPopup != null)
-                    shopPopup.Open(_traderData);
-            }
-            else if (_ownerPopup is UI_ShopPopup shopPopup2)
+            if (_ownerPopup is UI_ShopPopup shopPopup2)
             {
                 shopPopup2.Open(_traderData);
             }

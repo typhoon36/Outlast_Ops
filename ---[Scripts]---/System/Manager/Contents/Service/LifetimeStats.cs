@@ -53,6 +53,14 @@ public class LifetimeStats
     public int TotalFractureEvents;
     public float TotalDistanceTraveled; // 미터 단위
 
+    // 종합정보(InfoPanel) 표시용 누적 통계 - 해당 행동이 일어나는 지점에서 직접 더한다.
+    public long TotalHealed;         // 의료품(메디킷)으로 회복한 체력 합계
+    public long TotalFoodConsumed;   // 섭취한 음식량 합계(허기 회복 기준)
+    public long TotalWaterConsumed;  // 섭취한 음료량 합계(갈증 회복 기준)
+    public int TotalMedicalUsed;     // 사용한 의약품 횟수(붕대/지혈대/부목/메디킷/진통제/수술킷/스팀)
+    public long TotalArmorAbsorbed;  // 방어구가 막아낸 피해량 합계
+    public long TotalLootedExp;      // 아이템 획득(루팅)으로 얻은 경험치 합계
+
     public void RecordRaidEnd(RaidOutcome outcome, float raidElapsedSec, int raidKillCount)
     {
         RaidCount++;

@@ -39,7 +39,7 @@ public static class InventoryGridTransfer
         {
             if (stashGrid != null && stashGrid.TryAdd(item))
             {
-                item.isFoundInRaid = true;
+                Managers.Game.Stats.OnItemLooted(item);   // isFoundInRaid 설정 + 최초 획득 경험치
                 RemoveFromContainer(lootGrid, item);
                 saveInventory();
                 return QuickMoveResult.Handled;

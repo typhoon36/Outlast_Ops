@@ -16,9 +16,9 @@ namespace Scripts.UI.SubItem
      */
     public class UI_InsuranceGearSlot : UI_Slot
     {
-        // 비어있을 때 표시할 투명도. 완전히 투명(0)으로 하면 빈 슬롯 테두리까지 안 보일 수 있어
-        // 살짝 남겨둔다. 필요 없으면 0으로 바꿔도 됨.
-        const float EMPTY_ALPHA = 60f / 255f;
+        // 장착한 아이템이 없을 때 ItemImage(icon)의 알파값. 아이콘만 완전히 숨기고,
+        // 슬롯 배경/테두리는 별도 Image라서 그대로 보인다.
+        const float EMPTY_ALPHA = 0f;
 
         // 슬롯 상단(또는 원하는 자리) 아이템 이름 - 모든 슬롯 공통.
         // 무기 슬롯만 구경("9x19PARA") 같은 보조 정보를 SubText에 추가로 표시.
@@ -50,7 +50,8 @@ namespace Scripts.UI.SubItem
         // 둘 다 null/빈 문자열이면 해당 텍스트는 숨김.
         public void SetItem(ItemData item, string countText = null, string subText = null)
         {
-            if (item.IsNull())
+            // 아무것도 장착하지 않은 슬롯(null 또는 id 0인 빈 데이터): 아이콘을 비우고 알파 0
+            if (item.IsNull() || item.id == 0)
             {
                 icon.sprite = null;
                 SetColor(EMPTY_ALPHA);

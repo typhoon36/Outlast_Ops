@@ -62,6 +62,11 @@ public class UI_InsurancePopup : UI_Popup
     {
         if (item == null || traders == null || traders.Count == 0) return;
 
+        // ShowPopupUI 직후에는 Start()(=Init)가 아직 실행 전이라 자식 바인딩(GetButton/GetText 등)이 비어 있다.
+        // 먼저 Init()을 실행한다. 첫 Init()은 끝에서 팝업을 스스로 닫으므로, 아래 OnPopupUI가 다시 열어 준다.
+        // (UI_ItemDetailPopup.Open과 같은 방식. Init()은 두 번째 호출부터 무시되므로 Start()와 겹쳐도 안전하다)
+        Init();
+
         _item = item;
         _traders = traders;
         _onInsured = onInsured;
@@ -138,14 +143,15 @@ public class UI_InsurancePopup : UI_Popup
         Define.Currency currency = _trader.preferredCurrency;
         bool insured = _item.isInsured;
 
-        SetText(Texts.WealthText, Loc.Format("소지금(창고): {0} ₽", Managers.Game.GetTotalWealthInRub().ToString("N0")));
+        SetText(Texts.WealthText, Loc.Format("소지금(창고):  {0}", Managers.Game.GetTotalWealthInRub().ToString("N0")));
         SetText(Texts.CostText, insured ? Loc.Get("이미 보험에 가입됨") : $"{cost:N0} {CurrencyUtil.GetSymbol(currency)}");
 
         // 보험료를 지불할 수 있는지 여부
         bool canAfford = Managers.Game.GetTotalWealthInRub() >= CurrencyExchange.ConvertToRub(cost, currency);
         TMP_Text costText = GetText((int)Texts.CostText);
         if (costText != null) costText.color = canAfford ? Color.white : Color.red;
-        GetButton((int)Buttons.InsureButton).interactable = !insured && canAfford;
+        Button insureButton = GetButton((int)Buttons.InsureButton);
+        if (insureButton != null) insureButton.interactable = !insured && canAfford;
     }
 
     void OnClickInsure()

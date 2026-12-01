@@ -78,7 +78,7 @@ namespace Scripts.UI.Scene
             InsuranceWalletText,
             InsuranceTraderLevelText,   // 보험업자 우호도 레벨(1~3) 배지
             InsuranceTraderLoyaltyText, // 보험업자 우호도 누적 수치
-            InsuredItemsCountText,      // "보험된 물품" 탭 상단 "N개의 물품 보험 가입됨" (원작 "28 items insured")
+            InsuredItemsCountText,      // "보험된 물품" 탭 상단 "N개의 물품 보험 가입됨"
 
             // 시간대 선택 버튼 안에 표시되는 시각 텍스트
             DayTimeText,

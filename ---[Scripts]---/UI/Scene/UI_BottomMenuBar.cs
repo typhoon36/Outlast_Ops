@@ -98,7 +98,7 @@ namespace Scripts.UI.Scene
 
         void OnClickTrader()
         {
-            Managers.Scene.LoadScene(Define.Scene.Shop);
+            Managers.Scene.LoadScene(Define.Scene.TraderList);
         }
 
         void OnClickMessenger()

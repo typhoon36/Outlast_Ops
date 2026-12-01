@@ -17,7 +17,7 @@ using UnityEngine.Audio;
 public enum GameLanguage { Korean, English }
 public class SettingService
 {
-    // ── PlayerPrefs 키 ─────────────────────────────
+    #region  ── PlayerPrefs 키 ─────────────────────────────
     const string KeyMasterVolume = "Setting_MasterVolume";
     const string KeyUIVolume = "Setting_UIVolume";
     const string KeyMusicVolume = "Setting_MusicVolume";
@@ -30,7 +30,7 @@ public class SettingService
     const string KeyShowStamina = "Setting_ShowStamina";
     const string KeyShowHealth = "Setting_ShowHealth";
     const string KeyLanguage = "Setting_Language";
-
+    #endregion
 
     // ── 기본값 ─────────────────────────────
     const int DefaultVolume = 100;
@@ -133,6 +133,10 @@ public class SettingService
     {
         // 마스터 음량은 AudioMixer가 없어도 항상 적용 가능하도록 AudioListener.volume 사용.
         AudioListener.volume = MasterVolume / 100f;
+
+        // 음악 음량은 BGM 채널(AudioSource)에 직접 적용 - AudioMixer 유무와 무관하게 동작한다.
+        // (나중에 BGM 소스를 믹서 그룹에 연결하면 이중 적용이 되므로 이 줄을 지울 것)
+        Managers.Sound.SetBgmVolume(MusicVolume / 100f);
 
         if (_audioMixer.IsNull()) return;
 

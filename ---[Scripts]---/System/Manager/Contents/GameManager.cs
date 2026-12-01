@@ -136,7 +136,6 @@ public partial class GameManager
         {
             if (value == true)
             {
-                isPopups[Define.Popup.SkillUI] = false;
                 isPopups[Define.Popup.Quest] = false;
             }
 

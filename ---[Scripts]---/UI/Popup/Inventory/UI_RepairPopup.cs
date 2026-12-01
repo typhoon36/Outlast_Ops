@@ -91,6 +91,11 @@ public class UI_RepairPopup : UI_Popup
         _traders = traders;
         if (_repairable.IsNull() == true || traders.IsNull() == true || traders.Count == 0) return;
 
+        // ShowPopupUI 직후에는 Start()(=Init)가 아직 실행 전이라 자식 바인딩(GetButton/GetText 등)이 비어 있다.
+        // 먼저 Init()을 실행한다. 첫 Init()은 끝에서 팝업을 스스로 닫으므로, 아래 OnPopupUI가 다시 열어 준다.
+        // (UI_ItemDetailPopup.Open과 같은 방식. Init()은 두 번째 호출부터 무시되므로 Start()와 겹쳐도 안전하다)
+        Init();
+
         Managers.UI.OnPopupUI(this);
         Managers.UI.SetOrder(GetComponent<Canvas>());
 

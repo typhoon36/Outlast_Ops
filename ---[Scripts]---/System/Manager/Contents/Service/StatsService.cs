@@ -3,8 +3,6 @@ using UnityEngine;
 
 /*
  * File : StatsService
- * Desc :
- * - 
  */
 public class StatsService
 {
@@ -75,6 +73,32 @@ public class StatsService
         return allowed;
     }
 
+    #region 아이템 획득 경험치 (루팅)
+    // 레이드 중 루팅 컨테이너에서 아이템을 "처음" 꺼낼 때(isFoundInRaid: false -> true) 1회만 지급한다.
+    // 스태시에 넣었다 빼거나 다시 옮겨도 이미 true라서 중복 지급되지 않는다.
+    // 경험치 = 아이템 단가 / 1000 (최소 1, 최대 50). 수량과 무관해서 탄약 같은 스택으로 경험치를 불릴 수 없다.
+    public const int LOOT_EXP_PRICE_DIVISOR = 1000;
+    public const int LOOT_EXP_MIN = 1;
+    public const int LOOT_EXP_MAX = 50;
+
+    // 아이템을 루팅 컨테이너에서 꺼낼 때 호출. 지급한 경험치를 반환(지급 안 했으면 0).
+    public int OnItemLooted(ItemData item)
+    {
+        if (item == null || item.isFoundInRaid) return 0;
+
+        item.isFoundInRaid = true;
+
+        if (MissionManager.State != RaidState.InRaid) return 0;
+
+        int exp = Mathf.Clamp(item.itemPrice / LOOT_EXP_PRICE_DIVISOR, LOOT_EXP_MIN, LOOT_EXP_MAX);
+
+        Exp += exp;                                      // 몬스터 처치/퀘스트와 동일한 경험치 경로
+        RaidStats.AddExp(exp);                           // 레이드 결과 화면의 획득 경험치에 합산
+        _gameData.LifetimeStats.TotalLootedExp += exp;   // 종합정보 "아이템 획득 경험치"
+        return exp;
+    }
+    #endregion
+
     public const int MIN_SKILL_LEVEL = 1;  // 모든 스킬은 1레벨부터 시작
     public const int MAX_SKILL_LEVEL = 51; // 타르코프 실제 상한(0~51)에 맞춤 (시작 레벨만 1로 변경)
 
@@ -86,6 +110,8 @@ public class StatsService
     public const int SKILL_ID_IMMUNITY = 3;
     public const int SKILL_ID_STRENGTH = 4;
     public const int SKILL_ID_VITALITY = 5;
+    public const int SKILL_ID_METABOLISM = 6;
+    public const int SKILL_ID_ATTENTION = 7;
 
     public float StrSkillExp
     {
@@ -167,7 +193,7 @@ public class StatsService
     }
 
     // 레벨당 회복 효율 +1% (최대 레벨에서 +51%). MediKit/자연 회복 등 Heal() 호출부에서 곱해서 쓴다.
-    public float HealEfficiencyMultiplier => 1f + VitalitySkillLevel * 0.01f;
+    public float HealEfficiencyMultiplier => 1f + SumSkillEffectLevel(Define.SkillEffect.Vitality) * 0.01f;
 
     public void AddVitalitySkillExp(float amount)
     {
@@ -232,7 +258,7 @@ public class StatsService
     }
 
     // 실제 적용할 배율. 1.0 = 기본, 2.0 = 절반 시간(Elite).
-    public float SearchSpeedMultiplier => 1f + AttentionSkillLevel * 0.02f;
+    public float SearchSpeedMultiplier => 1f + SumSkillEffectLevel(Define.SkillEffect.Attention) * 0.02f;
 
     public void AddAttentionSkillExp(float amount)
     {
@@ -270,6 +296,8 @@ public class StatsService
             case SKILL_ID_ENDURANCE: return EnduranceSkillLevel;
             case SKILL_ID_STRENGTH: return StrSkillLevel;
             case SKILL_ID_VITALITY: return VitalitySkillLevel;
+            case SKILL_ID_METABOLISM: return MetabolismSkillLevel;
+            case SKILL_ID_ATTENTION: return AttentionSkillLevel;
         }
 
         return _gameData.SkillProgress.TryGetValue(skillId, out SkillProgress p)
@@ -283,6 +311,8 @@ public class StatsService
             case SKILL_ID_ENDURANCE: return EnduranceSkillExp;
             case SKILL_ID_STRENGTH: return StrSkillExp;
             case SKILL_ID_VITALITY: return VitalitySkillExp;
+            case SKILL_ID_METABOLISM: return MetabolismSkillExp;
+            case SKILL_ID_ATTENTION: return AttentionSkillExp;
         }
 
         return _gameData.SkillProgress.TryGetValue(skillId, out SkillProgress p) ? p.exp : 0f;
@@ -295,6 +325,8 @@ public class StatsService
             case SKILL_ID_ENDURANCE: AddEnduranceSkillExp(amount); return;
             case SKILL_ID_STRENGTH: AddStrSkillExp(amount); return;
             case SKILL_ID_VITALITY: AddVitalitySkillExp(amount); return;
+            case SKILL_ID_METABOLISM: AddMetabolismSkillExp(amount); return;
+            case SKILL_ID_ATTENTION: AddAttentionSkillExp(amount); return;
         }
 
         AddProgressSkillExp(skillId, ApplyFatigue(skillId, amount));
@@ -360,7 +392,7 @@ public class StatsService
 
     public float EnergyConsumptionMultiplier
         => Mathf.Max(ENERGY_CONSUMPTION_MIN_MULTIPLIER,
-            1f - SkillLevel(SKILL_ID_HEALTH) * ENERGY_CONSUMPTION_REDUCTION_PER_HEALTH_LEVEL);
+            1f - SumSkillEffectLevel(Define.SkillEffect.Health) * ENERGY_CONSUMPTION_REDUCTION_PER_HEALTH_LEVEL);
 
     // 건강(Health) 스킬: 레벨당 팔다리 골절 확률 1.2% 감소 (레벨 51에서 -60%로 제한).
     const float FRACTURE_CHANCE_REDUCTION_PER_HEALTH_LEVEL = 0.012f;
@@ -368,13 +400,13 @@ public class StatsService
 
     public float FractureChanceMultiplier
         => Mathf.Max(FRACTURE_CHANCE_MIN_MULTIPLIER,
-            1f - SkillLevel(SKILL_ID_HEALTH) * FRACTURE_CHANCE_REDUCTION_PER_HEALTH_LEVEL);
+            1f - SumSkillEffectLevel(Define.SkillEffect.Health) * FRACTURE_CHANCE_REDUCTION_PER_HEALTH_LEVEL);
 
     // 생명력(Vitality) 스킬 레벨당 출혈 발생 확률이 줄어든다
     const float BLEED_CHANCE_REDUCTION_PER_VITALITY_LEVEL = 0.01f;
 
     public float BleedChanceMultiplier
-        => Mathf.Max(0.1f, 1f - VitalitySkillLevel * BLEED_CHANCE_REDUCTION_PER_VITALITY_LEVEL);
+        => Mathf.Max(0.1f, 1f - SumSkillEffectLevel(Define.SkillEffect.Vitality) * BLEED_CHANCE_REDUCTION_PER_VITALITY_LEVEL);
 
     // 신진대사(Metabolism) 스킬. 
     //  - 음식/음료의 긍정 효과 레벨당 +1% (레벨 51에서 +50%)
@@ -385,17 +417,17 @@ public class StatsService
 
     // 음식/음료 회복량에 곱한다. 1.0 = 보정 없음.
     public float FoodDrinkEffectMultiplier
-        => 1f + MetabolismSkillLevel * FOOD_DRINK_BONUS_PER_METABOLISM_LEVEL;
+        => 1f + SumSkillEffectLevel(Define.SkillEffect.Metabolism) * FOOD_DRINK_BONUS_PER_METABOLISM_LEVEL;
 
     public float MetabolismNegativeEffectMultiplier
-        => Mathf.Max(0.5f, 1f - MetabolismSkillLevel * NEGATIVE_EFFECT_REDUCTION_PER_METABOLISM_LEVEL);
+        => Mathf.Max(0.5f, 1f - SumSkillEffectLevel(Define.SkillEffect.Metabolism) * NEGATIVE_EFFECT_REDUCTION_PER_METABOLISM_LEVEL);
 
     // 부정 효과 지속시간에 곱한다 (신진대사와 면역 보정을 곱해서 적용). 1.0 = 보정 없음.
     public float NegativeEffectDurationMultiplier
         => MetabolismNegativeEffectMultiplier * ImmunityNegativeEffectMultiplier;
 
     // 엘리트 신진대사는 탈진/탈수 피해를 받지 않는다.
-    public bool IsImmuneToDepletionDamage => MetabolismSkillLevel >= MAX_SKILL_LEVEL;
+    public bool IsImmuneToDepletionDamage => SumSkillEffectLevel(Define.SkillEffect.Metabolism) >= MAX_SKILL_LEVEL;
 
     // 면역(Immunity) 스킬. 스팀 부작용을 겪으면 경험치가 쌓이고, 레벨이 높을수록 부작용이 짧아지며
     // 진통제 지속시간이 길어진다. 수치는 단일 팬 사이트(tarkovforge) 기준의 임시값이며 밸런스 튜닝 대상이다.
@@ -408,11 +440,11 @@ public class StatsService
 
     // 1.0 = 보정 없음. 부작용 지속시간에 곱한다.
     public float ImmunityNegativeEffectMultiplier
-        => Mathf.Max(0.5f, 1f - ImmunitySkillLevel * NEGATIVE_EFFECT_REDUCTION_PER_IMMUNITY_LEVEL);
+        => Mathf.Max(0.5f, 1f - SumSkillEffectLevel(Define.SkillEffect.Immunity) * NEGATIVE_EFFECT_REDUCTION_PER_IMMUNITY_LEVEL);
 
     // 1.0 = 보정 없음. 진통제 지속시간에 곱한다.
     public float PainKillerDurationMultiplier
-        => 1f + ImmunitySkillLevel * PAINKILLER_DURATION_BONUS_PER_IMMUNITY_LEVEL;
+        => 1f + SumSkillEffectLevel(Define.SkillEffect.Immunity) * PAINKILLER_DURATION_BONUS_PER_IMMUNITY_LEVEL;
 
     public void AddImmunitySkillExp(float amount) => AddProgressSkillExp(SKILL_ID_IMMUNITY, amount);
 

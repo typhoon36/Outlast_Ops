@@ -106,8 +106,44 @@ namespace Scripts.UI.SubItem
             Set(_killDeathText, hasRaid ? $"{ls.KillDeathRatio:0.00}" : "-");
             Set(_createdAgoText, FormatAgo(ls.CharacterCreatedTicks));
 
-            // 하단 상세
+            // 하단 상세 - 일반
             Set(_createdDateText, FormatDate(ls.CharacterCreatedTicks));
+            Set(_lastPlayedText, FormatDate(ls.LastPlayedTicks));
+            Set(_stashValueText, CalcStashValue().ToString("N0"));
+            Set(_lootedExpText, "-"); // 아이템 획득 경험치 시스템이 아직 없음(경험치는 처치/퀘스트로만 획득)
+            if (Managers.Game.Stats != null)
+                Set(_healthExpText, Managers.Game.Stats.VitalitySkillExp.ToString("N0")); // 치료로 쌓인 생명력 경험치
+
+            // 건강 및 신체 상태
+            Set(_healTotalText, ls.TotalHealed.ToString("N0"));
+            Set(_foodTotalText, ls.TotalFoodConsumed.ToString("N0"));
+            Set(_waterTotalText, ls.TotalWaterConsumed.ToString("N0"));
+            Set(_usedItemTotalText, ls.TotalMedicalUsed.ToString("N0"));
+
+            // 파밍
+            Set(_moveTotalText, FormatDistance(ls.TotalDistanceTraveled));
+
+            // 전투
+            Set(_usedAmmoText, ls.TotalAmmoFired.ToString("N0"));
+            Set(_armorAbsorbedText, ls.TotalArmorAbsorbed.ToString("N0"));
+        }
+
+        // 창고(InvenItem)에 있는 아이템의 가치 합계 = 단가 x 수량
+        static long CalcStashValue()
+        {
+            long sum = 0;
+            foreach (var item in Managers.Game.InvenItem.Values)
+            {
+                if (item == null) continue;
+                sum += (long)item.itemPrice * Mathf.Max(1, item.itemCount);
+            }
+            return sum;
+        }
+
+        // 미터 -> "850 m" / "12.35 km"
+        static string FormatDistance(float meters)
+        {
+            return meters >= 1000f ? $"{meters / 1000f:0.00} km" : $"{meters:0} m";
         }
 
         static void Set(TextMeshProUGUI text, string value)

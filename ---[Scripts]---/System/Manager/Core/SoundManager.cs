@@ -5,6 +5,7 @@ public class SoundManager
 {
     AudioSource[] _audioSources = new AudioSource[(int)Define.Sound.MaxCount];
     Dictionary<string, AudioClip> _audioClips = new Dictionary<string, AudioClip>();
+    float _bgmVolume = 1f; // 설정(음악 음량) 값. Init() 이전에 들어와도 보관했다가 재생 때 적용한다.
 
 
     public void Init()
@@ -81,6 +82,43 @@ public class SoundManager
             audioSource.pitch = pitch;
             audioSource.PlayOneShot(audioClip, volumeScale);
         }
+    }
+
+    // BGM 재생. 같은 곡이 이미 재생 중이면 다시 시작하지 않는다.
+    // (@Sound는 DontDestroyOnLoad라서 씬이 바뀌어도 곡이 끊기지 않고 이어진다)
+    public void PlayBgm(string path)
+    {
+        AudioSource src = _audioSources[(int)Define.Sound.Bgm];
+        if (src == null) return;
+
+        AudioClip clip = GetOrAddAudioClip(path, Define.Sound.Bgm);
+        if (clip == null) return;
+
+        src.volume = _bgmVolume;
+        if (src.isPlaying && src.clip == clip) return;
+
+        src.Stop();
+        src.clip = clip;
+        src.loop = true;
+        src.Play();
+    }
+
+    public void StopBgm()
+    {
+        AudioSource src = _audioSources[(int)Define.Sound.Bgm];
+        if (src == null) return;
+
+        src.Stop();
+        src.clip = null;
+    }
+
+    // 0~1. SettingService.ApplyVolume()에서 호출 (음악 음량 슬라이더).
+    public void SetBgmVolume(float volume01)
+    {
+        _bgmVolume = Mathf.Clamp01(volume01);
+
+        AudioSource src = _audioSources[(int)Define.Sound.Bgm];
+        if (src != null) src.volume = _bgmVolume;
     }
 
     // 3D 소스(몬스터 등)에서 재생. 소스의 pitch/3D 설정은 건드리지 않는다.
