@@ -202,7 +202,7 @@ public class UI_ItemContextMenu : UI_Popup
             return;
         }
 
-        WeaponController wc = Managers.Game.GetPlayer()?.GetComponent<PlayerController>()?.GetActiveWeapon();
+        WeaponController wc = Managers.Game.GetPlayer()?.GetComponent<PlayerController>()?.GetActiveWeaponOrNull();
         if (wc == null)
         {
             Guide("무기를 장착 중이 아닙니다.");

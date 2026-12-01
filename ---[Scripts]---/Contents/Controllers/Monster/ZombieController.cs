@@ -16,6 +16,11 @@ namespace Scripts.Contents.Controllers.Monster
         [SerializeField] float _meleeBleedChance = 0.25f;
         [SerializeField] int _attackDamage = 15;
         [SerializeField] int _attackPenetration = 10;
+        [Tooltip("근접 공격의 최소 관통력. 총알용 관통력(_attackPenetration)이 낮으면 방어등급 2 이상 방어구에 거의 막혀 " +
+                 "둔기 전달률(15%)만 들어가므로, 근접 공격은 이 값 이상으로 판정한다. 방어구 감쇠(최대 30%)는 그대로 적용된다.")]
+        [SerializeField, Min(0)] int _minMeleePenetration = 100;
+        [Tooltip("플레이어 콜라이더에 BodyPartTag가 없을 때 맞는 부위를 무작위로 정한다. 끄면 항상 흉부.")]
+        [SerializeField] bool _randomHitPartWhenUntagged = true;
         [SerializeField] float _aimHeight = 1.2f;
         [SerializeField] LayerMask _hitMask = ~0;
 
@@ -48,6 +53,22 @@ namespace Scripts.Contents.Controllers.Monster
             MonsterAnim.PlayAttack();
             Context.Voice.OnAttack();
             _swingHitTime = Time.time + _meleeWindupSec;
+        }
+
+        // BodyPartTag가 없는 대상(CharacterController 등)은 부위를 알 수 없어서 전부 흉부로 처리되고,
+        // 흉부 방어구에 계속 막히는 문제가 있었다. 근접 공격 기준의 대략적인 피격 부위 분포로 정한다.
+        Define.BodyPart PickUntaggedHitPart()
+        {
+            if (!_randomHitPartWhenUntagged) return Define.BodyPart.Thorax;
+
+            float roll = Random.value;
+            if (roll < 0.30f) return Define.BodyPart.Thorax;
+            if (roll < 0.45f) return Define.BodyPart.Stomach;
+            if (roll < 0.60f) return Define.BodyPart.LeftArm;
+            if (roll < 0.75f) return Define.BodyPart.RightArm;
+            if (roll < 0.88f) return Define.BodyPart.LeftLeg;
+            if (roll < 0.98f) return Define.BodyPart.RightLeg;
+            return Define.BodyPart.Head;
         }
 
         // 근접 판정. 범위 밖/몸이 안 돌아감/벽 뒤면 헛스윙. 다른 몬스터는 투과, 벽은 차단.
@@ -84,13 +105,13 @@ namespace Scripts.Contents.Controllers.Monster
             if (damageable == null) return;
 
             BodyPartTag partTag = best.collider.GetComponentInParent<BodyPartTag>();
-            Define.BodyPart hitPart = partTag != null ? partTag.part : Define.BodyPart.Thorax;
+            Define.BodyPart hitPart = partTag != null ? partTag.part : PickUntaggedHitPart();
 
             damageable.TakeDamage(new DamageInfo
             {
                 amount = _attackDamage,
                 hitPart = hitPart,
-                penetration = _attackPenetration,
+                penetration = Mathf.Max(_attackPenetration, _minMeleePenetration),
                 armorDamage = 0,
                 bleedChance = _meleeBleedChance,
                 heavyBleedChance = 0f,

@@ -91,6 +91,22 @@ public partial class GameManager
         set { _gameData.BackpackItem = value; }
     }
 
+    // InvenItem(스태시) 딕셔너리에 아이템을 추가. 상점 구매처럼 UI 그리드를 거치지 않고
+    // 데이터에 바로 반영해야 할 때 쓴다. 이미 같은 참조가 들어 있으면 중복 추가하지 않는다.
+    public void AddInvenItem(ItemData item)
+    {
+        if (item == null) return;
+
+        foreach (var kv in InvenItem)
+        {
+            if (kv.Value == item) return;
+        }
+
+        int key = 0;
+        while (InvenItem.ContainsKey(key)) key++;
+        InvenItem[key] = item;
+    }
+
     // InvenItem 딕셔너리에서 참조가 일치하는 항목을 찾아 제거 (컨텍스트 메뉴 "버리기" 등에서 사용)
     public void RemoveInvenItem(ItemData item)
     {
@@ -134,7 +150,7 @@ public partial class GameManager
         if (_player == null) return 0f;
 
         PlayerController controller = _player.GetComponent<PlayerController>();
-        MagazineItemData mag = controller != null ? controller.GetActiveWeapon()?.LoadedMagazine : null;
+        MagazineItemData mag = controller != null ? controller.GetActiveWeaponOrNull()?.LoadedMagazine : null;
         if (mag == null) return 0f;
 
         float total = mag.weight;

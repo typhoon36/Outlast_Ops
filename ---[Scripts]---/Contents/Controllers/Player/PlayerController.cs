@@ -41,6 +41,15 @@ namespace Scripts.Controller.Player
         protected List<WeaponController> _weapons;
         protected int _activeWeaponIndex;
 
+        // 장착한 무기(주무기1/주무기2/권총)가 하나도 없는 상태. 이때는 무기 오브젝트를 숨기고 전투 입력을 막는다.
+        protected bool _isUnarmed;
+        public bool IsUnarmed => _isUnarmed;
+
+        // 무기 슬롯 번호: 0=주무기1, 1=주무기2, 2=권총 (퀵슬롯 1/2/3번과 대응)
+        public const int WeaponSlotCount = 3;
+        readonly List<int> _ownedScratch = new List<int>(WeaponSlotCount);
+        int _lastOwnedSignature = int.MinValue;
+
 
         protected int _quickDrawWeaponIndex;
         protected bool _quickDrawPistol;
@@ -101,6 +110,130 @@ namespace Scripts.Controller.Player
             return _weapons[_activeWeaponIndex];
         }
 
+        // UI/외부용: 맨손이면 null (HUD가 "무기 없음"으로 표시하도록)
+        public WeaponController GetActiveWeaponOrNull()
+        {
+            return _isUnarmed ? null : GetActiveWeapon();
+        }
+
+        #region 장착 무기 판정 (스태시에서 장착한 무기만 사용 가능)
+        static WeaponItemData GetEquippedWeaponData(int slot)
+        {
+            switch (slot)
+            {
+                case 0: return Managers.Game.CurrentWeapon;
+                case 1: return Managers.Game.SecondaryWeapon;
+                case 2: return Managers.Game.PistolWeapon;
+                default: return null;
+            }
+        }
+
+        // 해당 슬롯에 장착된 무기의 _weapons 인덱스. 비어 있거나 프리팹에 없으면 -1.
+        public int FindWeaponIndexForSlot(int slot)
+        {
+            WeaponItemData data = GetEquippedWeaponData(slot);
+            if (data == null || data.IsNull() || _weapons == null) return -1;
+
+            return _weapons.FindIndex(w => w.IsNull() == false && w.WeaponItemId == data.id);
+        }
+
+        public WeaponController GetWeaponForSlot(int slot)
+        {
+            int index = FindWeaponIndexForSlot(slot);
+            return index >= 0 ? _weapons[index] : null;
+        }
+
+        // 장착된 무기들의 인덱스를 슬롯 순서(주무기1, 주무기2, 권총)로 모은다.
+        void CollectOwnedWeaponIndices(List<int> result)
+        {
+            result.Clear();
+            for (int slot = 0; slot < WeaponSlotCount; slot++)
+            {
+                int index = FindWeaponIndexForSlot(slot);
+                if (index >= 0 && result.Contains(index) == false) result.Add(index);
+            }
+        }
+
+        bool IsWeaponIndexOwned(int index)
+        {
+            CollectOwnedWeaponIndices(_ownedScratch);
+            return _ownedScratch.Contains(index);
+        }
+
+        int FindFirstOwnedWeaponIndex()
+        {
+            CollectOwnedWeaponIndices(_ownedScratch);
+            return _ownedScratch.Count > 0 ? _ownedScratch[0] : -1;
+        }
+
+        public void SelectWeaponSlot(int slot)
+        {
+            int index = FindWeaponIndexForSlot(slot);
+            if (index >= 0) OnSelectWeapon(index);
+        }
+
+        // 인벤토리에서 장비를 바꾸면(해제/교체/드래그) 매 프레임 확인해서 활성 무기를 맞춘다.
+        // 장착하지 않은 무기는 절대 들고 있지 않고, 장착한 무기가 하나도 없으면 맨손 상태가 된다.
+        void SyncEquippedWeapons()
+        {
+            if (_weapons == null || _weapons.Count == 0) return;
+
+            // 퀵슬롯 HUD는 장비가 바뀔 때마다 갱신
+            CollectOwnedWeaponIndices(_ownedScratch);
+            int signature = 17;
+            for (int slot = 0; slot < WeaponSlotCount; slot++)
+                signature = signature * 31 + FindWeaponIndexForSlot(slot);
+
+            if (signature != _lastOwnedSignature)
+            {
+                _lastOwnedSignature = signature;
+                OnActiveWeaponChanged?.Invoke(_isUnarmed ? -1 : _activeWeaponIndex);
+            }
+
+            if (_hasActiveAction || _quickDrawPistol) return;
+
+            if (_isUnarmed)
+            {
+                if (_ownedScratch.Count > 0) SwitchToWeapon(_ownedScratch[0]);
+                return;
+            }
+
+            if (_ownedScratch.Contains(_activeWeaponIndex)) return;
+
+            if (_ownedScratch.Count > 0) SwitchToWeapon(_ownedScratch[0]);
+            else EnterUnarmed();
+        }
+
+        void SwitchToWeapon(int index)
+        {
+            WeaponController current = GetActiveWeapon();
+            if (current != null) current.HideWeapon();
+
+            _activeWeaponIndex = index;
+            _isUnarmed = false;
+
+            EquipWeapon(true);
+            GetActiveWeapon().RestoreWeaponVisibility();
+        }
+
+        void EnterUnarmed()
+        {
+            if (_isUnarmed) return;
+
+            WeaponController weapon = GetActiveWeapon();
+            if (weapon != null)
+            {
+                if (weapon.IsFiring) weapon.StopFiring();
+                weapon.HideWeapon();
+            }
+
+            _isUnarmed = true;
+            _isAiming = false;
+
+            OnActiveWeaponChanged?.Invoke(-1);
+        }
+        #endregion
+
         public WeaponController GetPrimaryWeapon()
         {
             return _quickDrawPistol ? _weapons[_quickDrawWeaponIndex] : GetActiveWeapon();
@@ -129,7 +262,18 @@ namespace Scripts.Controller.Player
                 _weapons.Add(weapon);
             }
 
-            EquipWeapon();
+            // 스태시에서 장착한 무기만 사용한다. (이전에는 항상 weaponPrefabs[0] = AK를 들고 시작했다)
+            int firstOwned = FindFirstOwnedWeaponIndex();
+            _activeWeaponIndex = firstOwned >= 0 ? firstOwned : 0;
+
+            EquipWeapon(firstOwned >= 0);
+
+            if (firstOwned < 0)
+            {
+                // 장착한 무기가 없으면 맨손: 무기 오브젝트를 숨기고 전투 입력을 막는다.
+                _isUnarmed = false;
+                EnterUnarmed();
+            }
         }
         // 메뉴(ESC)가 열려 있는지. UIManager가 팝업을 열고 닫을 때 isPopups를 갱신하고,
         // 설정 창을 메뉴 위에 띄워도 메뉴는 열린 상태로 유지된다. 씬이 바뀌면 팝업 정리로 false가 된다.
@@ -144,6 +288,8 @@ namespace Scripts.Controller.Player
             // 대신 플레이어의 조작 입력만 막는다. 인벤토리와 달리 메뉴는 이동/조준/사격/상호작용을 모두 막는다.
             bool menuOpen = InputBlockedByMenu;
             if (menuOpen) BlockInputForMenu();
+
+            SyncEquippedWeapons();
 
             UpdateAiming();
             UpdateAimPoint();
@@ -204,7 +350,7 @@ namespace Scripts.Controller.Player
         void UpdateAiming()
         {
             bool wasAiming = _isAiming;
-            _isAiming = _input.ADSHeld && !InputBlockedByMenu;
+            _isAiming = _input.ADSHeld && !InputBlockedByMenu && !_isUnarmed;
 
             float aimingSpeed = GetPrimaryWeapon().AimingSpeed * (_isAiming ? 1f : -1f);
             _proceduralAnimation.aimWeight =
@@ -242,6 +388,8 @@ namespace Scripts.Controller.Player
 
         void HandleFiring()
         {
+            if (_isUnarmed) return;
+
             var weapon = GetPrimaryWeapon();
 
             if (_hasActiveAction)
@@ -257,7 +405,7 @@ namespace Scripts.Controller.Player
 
         void HandleOneShotActions()
         {
-            bool blocked = _hasActiveAction || _quickDrawPistol;
+            bool blocked = _hasActiveAction || _quickDrawPistol || _isUnarmed;
 
             if (_input.ReloadPressed)
             {
@@ -284,7 +432,7 @@ namespace Scripts.Controller.Player
             if (_input.QuickDrawPressed)
             {
                 _input.ConsumeQuickDraw();
-                OnQuickPistolDraw();
+                if (!_isUnarmed) OnQuickPistolDraw();
             }
 
             if (_input.JumpPressed)
@@ -313,8 +461,6 @@ namespace Scripts.Controller.Player
         }
 
 
-
-
         protected void EquipWeapon(bool playDraw = true)
         {
             Transform weaponTransform = GetActiveWeapon().GetWeaponRoot();
@@ -331,43 +477,22 @@ namespace Scripts.Controller.Player
             OnActiveWeaponChanged?.Invoke(_activeWeaponIndex);
         }
 
-
-        // 인벤토리 장착 슬롯(주무기1/2, 권총집)에 실제로 들어있는 무기인지
-        bool IsWeaponEquipped(WeaponController w)
-        {
-            if (w.IsNull()) return false;
-
-            int id = w.WeaponItemId;
-            var g = Managers.Game;
-
-            return (g.CurrentWeapon != null && g.CurrentWeapon.id == id)
-                || (g.SecondaryWeapon != null && g.SecondaryWeapon.id == id)
-                || (g.PistolWeapon != null && g.PistolWeapon.id == id);
-        }
-
+        // 휠/키로 무기를 바꿀 때는 장착한 무기만 슬롯 순서(주무기1 → 주무기2 → 권총)로 순환한다.
         protected void ChangeWeapon(int direction)
         {
-            // 장착되지 않은 무기는 건너뛰며 다음 무기를 찾는다
-            int next = _activeWeaponIndex;
-            bool found = false;
+            if (_isUnarmed || _weapons == null || _weapons.Count == 0) return;
 
-            for (int i = 0; i < _weapons.Count; i++)
-            {
-                next = (next + direction + _weapons.Count) % _weapons.Count;
+            CollectOwnedWeaponIndices(_ownedScratch);
+            int count = _ownedScratch.Count;
+            if (count == 0) return;
 
-                if (IsWeaponEquipped(_weapons[next]))
-                {
-                    found = true;
-                    break;
-                }
-            }
-
-            if (!found || next == _activeWeaponIndex) return;
+            int position = _ownedScratch.IndexOf(_activeWeaponIndex);
+            int nextPosition = position < 0 ? 0 : (position + (direction > 0 ? 1 : -1) + count) % count;
+            int next = _ownedScratch[nextPosition];
+            if (next == _activeWeaponIndex) return;
 
             GetActiveWeapon().HideWeapon();
-
             _activeWeaponIndex = next;
-
             EquipWeapon(direction > 0);
             GetActiveWeapon().RestoreWeaponVisibility();
         }
@@ -384,13 +509,10 @@ namespace Scripts.Controller.Player
         {
             if (_hasActiveAction || _quickDrawPistol) return;
             if (_weapons == null || index < 0 || index >= _weapons.Count) return;
-            if (index == _activeWeaponIndex) return;
-            if (!IsWeaponEquipped(_weapons[index])) return;   // 장착하지 않은 무기는 핫키로 들 수 없다
+            if (index == _activeWeaponIndex && !_isUnarmed) return;
+            if (!IsWeaponIndexOwned(index)) return;   // 장착하지 않은 무기는 선택할 수 없다
 
-            GetActiveWeapon().HideWeapon();
-            _activeWeaponIndex = index;
-            EquipWeapon(true);
-            GetActiveWeapon().RestoreWeaponVisibility();
+            SwitchToWeapon(index);
         }
 
         // 인벤토리 UI(UI_WeaponSlot)에서 무기를 장착했을 때 호출.
@@ -403,15 +525,15 @@ namespace Scripts.Controller.Player
             int index = _weapons.FindIndex(w => w.IsNull() == false && w.WeaponItemId == weaponItemId);
             if (index < 0) return false;
 
-            if (index == _activeWeaponIndex) return true;
+            if (index == _activeWeaponIndex && !_isUnarmed) return true;
 
             OnSelectWeapon(index);
-            return _activeWeaponIndex == index;
+            return _activeWeaponIndex == index && !_isUnarmed;
         }
 
         public void OnChangeFireMode()
         {
-            if (_hasActiveAction || _quickDrawPistol) return;
+            if (_hasActiveAction || _quickDrawPistol || _isUnarmed) return;
 
             var prevFireMode = GetActiveWeapon().FireMode;
             GetActiveWeapon().ChangeFireMode();
@@ -421,7 +543,7 @@ namespace Scripts.Controller.Player
 
         public void OnToggleAttachment()
         {
-            if (_hasActiveAction || _quickDrawPistol) return;
+            if (_hasActiveAction || _quickDrawPistol || _isUnarmed) return;
             GetActiveWeapon().ToggleAttachment();
         }
 
@@ -654,7 +776,6 @@ namespace Scripts.Controller.Player
             }
         }
 
-
         //퀵슬롯
         void HandleQuickSlotHotkeys()
         {
@@ -665,11 +786,17 @@ namespace Scripts.Controller.Player
 
             _input.ConsumeHotkey();
 
-            int weaponIndex = pressed - 1;
-            if (_weapons != null && weaponIndex >= 0 && weaponIndex < _weapons.Count)
+            // 1/2/3번 = 주무기1/주무기2/권총. 장착된 무기가 있는 슬롯만 무기 선택으로 처리하고,
+            // 비어 있거나 4번 이후는 퀵슬롯 아이템(의료품 등) 사용으로 넘긴다.
+            int slot = pressed - 1;
+            if (slot >= 0 && slot < WeaponSlotCount)
             {
-                OnSelectWeapon(weaponIndex);
-                return;
+                int weaponIndex = FindWeaponIndexForSlot(slot);
+                if (weaponIndex >= 0)
+                {
+                    OnSelectWeapon(weaponIndex);
+                    return;
+                }
             }
 
             if (Managers.Game._playScene != null)

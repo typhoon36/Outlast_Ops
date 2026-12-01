@@ -31,34 +31,27 @@ public class UI_MenuPopup : UI_Popup
         return true;
     }
 
-    void Update()
+    // ESC 처리는 UI_PlayScene이 호출한다.
+    // 이 팝업은 Init() 끝에서 스스로 닫혀 풀로 반납(비활성)되므로 자체 Update()는 닫힌 뒤 실행되지 않는다.
+    public void HandleEscape()
     {
-        OnMenuPopup();
-    }
-
-    // 메뉴 활성화
-    void OnMenuPopup()
-    {
-        if (Input.GetKeyDown(KeyCode.Escape))
+        // 메뉴 위에 다른 창(설정 등)이 열려 있으면 메뉴가 아니라 그 창부터 닫는다. (마지막에 연 창부터)
+        if (Managers.Game.isPopups[Define.Popup.Menu] && Managers.UI.IsTopPopup(this) == false)
         {
-            // 메뉴 위에 다른 창(설정 등)이 열려 있으면 메뉴가 아니라 그 창부터 닫는다. (마지막에 연 창부터)
-            if (Managers.Game.isPopups[Define.Popup.Menu] && Managers.UI.IsTopPopup(this) == false)
-            {
-                Managers.UI.CloseTopPopupUI();
-                return;
-            }
+            Managers.UI.CloseTopPopupUI();
+            return;
+        }
 
-            Managers.Game.isPopups[Define.Popup.Menu] = !Managers.Game.isPopups[Define.Popup.Menu];
+        Managers.Game.isPopups[Define.Popup.Menu] = !Managers.Game.isPopups[Define.Popup.Menu];
 
-            // 메뉴 Popup On/Off
-            if (Managers.Game.isPopups[Define.Popup.Menu])
-            {
-                OnMenu();
-            }
-            else
-            {
-                Exit();
-            }
+        // 메뉴 Popup On/Off
+        if (Managers.Game.isPopups[Define.Popup.Menu])
+        {
+            OnMenu();
+        }
+        else
+        {
+            Exit();
         }
     }
 

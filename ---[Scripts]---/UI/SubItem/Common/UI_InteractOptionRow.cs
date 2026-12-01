@@ -12,7 +12,7 @@ namespace Scripts.UI.SubItem
     {
         enum Gameobjects
         {
-            SelectedHighlight, // 현재 선택된 옵션일 때만 켜지는 배경 (스크린샷의 흰 박스)
+            SelectedHighlight, // 현재 선택된 옵션일 때만 켜지는 배경
         }
 
         enum Texts
@@ -32,6 +32,11 @@ namespace Scripts.UI.SubItem
 
         public void SetInfo(string label, bool isSelected)
         {
+            // MakeSubItem 직후에는 Start()(=Init)가 아직 실행 전이라 텍스트가 바인딩되지 않았다.
+            // 먼저 Init()을 실행하지 않으면 첫 표시에서 라벨이 기본값("New Text" 등)으로 남는다.
+            // (Init()은 두 번째 호출부터 무시되므로 Start()와 겹쳐도 안전하다)
+            Init();
+
             var labelText = GetText((int)Texts.LabelText);
             if (labelText != null) labelText.text = label;
 

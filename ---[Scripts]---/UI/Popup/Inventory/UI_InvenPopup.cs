@@ -113,15 +113,50 @@ public class UI_InvenPopup : UI_Popup
         return true;
     }
 
-    void Update()
+    // 레이드 중 Tab 키로 인벤토리를 열고 닫는다. UI_PlayScene.Update()가 호출한다.
+    // 이 팝업은 Init() 끝에서 스스로 닫혀 풀로 반납(비활성)되기 때문에, 팝업 자체의 Update()에서
+    // Tab을 읽으면 한 번 닫힌 뒤로는 키 입력을 받을 수 없다.
+    public static void ToggleFromHotkey()
     {
         // 스태시에서는 인벤이 허브 화면 자체이므로 Tab으로 닫히면 안 된다.
-        if (IsStashScene()) return;
+        if (Managers.Scene.CurrentScene != null && Managers.Scene.CurrentScene.SceneType == Define.Scene.Stash) return;
 
-        if (Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame)
+        // 열려 있으면 닫기
+        if (Managers.Game.isPopups[Define.Popup.Inventory])
         {
-            TogglePopup();
+            if (Instance.IsNull() == false) Instance.TogglePopup();
+            return;
         }
+
+        // 닫혀 있으면 열기. CharacterHubRouter.OpenInven()과 같은 순서:
+        // 생성 직후라면 Init()을 먼저 돌려 자체 닫힘을 끝낸 뒤 정식으로 연다.
+        UI_InvenPopup inven = Managers.UI.ShowPopupUI<UI_InvenPopup>();
+        if (inven.IsNull() == false) inven.Init();
+        else inven = Instance;
+
+        if (inven.IsNull()) return;
+
+        inven.TogglePopup();   // isPopups=true, OnPopupUI, 장비 탭부터 시작
+    }
+
+    /// <summary>
+    /// 현재 그리드 내용을 Managers.Game 데이터에 저장한다. (상점 등 다른 UI가 데이터를 읽기 전에 호출)
+    /// </summary>
+    public void SaveAllToData()
+    {
+        _inventoryPersistence?.SaveAll();
+    }
+
+    /// <summary>
+    /// 스태시 그리드를 Managers.Game.InvenItem 기준으로 다시 채운다.
+    /// 상점에서 구매/판매한 결과가 팝업이 닫혀 있던 동안 이 그리드에 반영되지 않기 때문에 필요하다.
+    /// </summary>
+    public void ReloadStashFromData()
+    {
+        if (_playerStashGrid.IsNull() || _inventoryPersistence == null) return;
+
+        _playerStashGrid.ClearAll();
+        _inventoryPersistence.RestoreStash();
     }
 
     void OnDestroy()
