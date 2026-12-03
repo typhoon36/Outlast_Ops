@@ -26,9 +26,9 @@ namespace Scripts.UI.SubItem
         // 무기 슬롯만 구경("9x19PARA") 같은 보조 정보를 SubText에 추가로 표시.
         // 프리팹에 이름이 정확히 일치하는 TMP_Text가 없으면 그냥 무시됨(없어도 에러 안 남).
         // BindText()는 못 찾으면 LogError를 남기므로 쓰지 않고, 이름으로 직접 찾는다.
-        const string CountTextName = "CountText";
-        const string NameTextName = "NameText";
-        const string SubTextName = "SubText";
+        const string CountTextName = "ItemCountText";
+        const string NameTextName = "ItemNameText";
+        const string SubTextName = "ItemSubNameText";
         TextMeshProUGUI _countText;
         TextMeshProUGUI _nameText;
         TextMeshProUGUI _subText;

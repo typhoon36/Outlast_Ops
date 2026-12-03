@@ -89,6 +89,8 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
         base.SetInfo();
         BindText(typeof(Texts));     // base.SetInfo() 뒤에 바인딩
 
+        _ammoText = ComponentUtil.FindChild<TextMeshProUGUI>(gameObject, "ItemCountText", true);
+
         if (GearWeapon.IsNull() == false && GearWeapon.id != 0)
             AddItem(GearWeapon);
         else
@@ -105,6 +107,9 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
         GearWeapon = weaponItem;
 
         RefreshNameText();
+
+        _lastAmmoText = null;
+        RefreshAmmoText();
 
         // 인벤토리에서 장착한 무기를 플레이어의 실제 활성 무기로 전환
         PlayerController player = Managers.Game.GetPlayer()?.GetComponent<PlayerController>();
@@ -272,5 +277,31 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
         weaponItem = null;
 
         RefreshNameText();
+        _lastAmmoText = null;
+        RefreshAmmoText();
     }
+
+    #region 장전 탄약 표시 (cur/max)
+    TextMeshProUGUI _ammoText;
+    string _lastAmmoText;
+
+    // 레이드 중 탄 소모, 탄창 교체, 실린더 장전 등 어디서 바뀌어도 반영되도록 매 프레임 확인(문자열이 바뀔 때만 갱신).
+    void Update() => RefreshAmmoText();
+
+    void RefreshAmmoText()
+    {
+        if (_ammoText == null) return;
+
+        string text = BuildAmmoText(item as WeaponItemData);
+        if (text == _lastAmmoText) return;
+
+        _lastAmmoText = text;
+        _ammoText.text = text;
+    }
+
+    // 리볼버=실린더 / 샷건=튜브 / 탄창식=꽂힌 탄창. 계산은 WeaponItemData.AmmoDisplayText 한 곳에 둬서
+    // 스태시, 보험 화면, 인게임 인벤토리가 항상 같은 값을 보여준다.
+    static string BuildAmmoText(WeaponItemData weapon)
+        => weapon == null || weapon.IsNull() ? "" : weapon.AmmoDisplayText();
+    #endregion
 }

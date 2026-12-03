@@ -34,6 +34,22 @@ public class WeaponItemData : EquipmentData, IRepairable
     public MagazineItemData AttachedMag => (attachedMag != null && attachedMag.capacity > 0) ? attachedMag : null;
     public void SetAttachedMag(MagazineItemData mag) => attachedMag = mag;
 
+    // ── 샷건 내장 튜브(탈착 불가): 컨트롤러가 이 객체를 그대로 물려받아 쓰므로 사격/장전 결과가 곧바로 남는다 ──
+    // 스태시/보험 화면/인게임 어디서든 같은 값을 읽을 수 있고, 세이브에도 남는다.
+    public MagazineItemData tubeMag;
+    public MagazineItemData TubeMag => (tubeMag != null && tubeMag.capacity > 0) ? tubeMag : null;
+    public void SetTubeMag(MagazineItemData mag) => tubeMag = mag;
+
+    // 슬롯에 표시할 "현재/최대" 장전 탄약. 리볼버=실린더, 샷건=튜브, 그 외=꽂힌 탄창(없으면 0/0). 빈 무기는 "".
+    public string AmmoDisplayText()
+    {
+        if (id == 0) return "";
+        if (IsRevolver) return $"{cylinderAmmoCount}/{cylinderCapacity}";
+
+        MagazineItemData mag = weaponType == Define.WeaponType.Shotgun ? TubeMag : AttachedMag;
+        return mag == null ? "0/0" : $"{mag.currentAmmoCount}/{mag.capacity}";
+    }
+
     // 산탄총(내장 튜브)과 리볼버(내장 실린더)는 탈착 탄창을 쓰지 않는다.
     public bool SupportsMagazine => weaponType != Define.WeaponType.Shotgun && !IsRevolver;
     public bool CanAttachMag(MagazineItemData mag)
@@ -108,6 +124,7 @@ public class WeaponItemData : EquipmentData, IRepairable
         weapon.cylinderCapacity = this.cylinderCapacity;
         weapon.attachedMag = this.AttachedMag != null ? this.AttachedMag.ItemClone() as MagazineItemData : null;
         weapon.chamberedAmmoId = this.chamberedAmmoId;
+        weapon.tubeMag = this.TubeMag != null ? this.TubeMag.ItemClone() as MagazineItemData : null;
         weapon.durability = this.durability;
         weapon.maxDurability = this.maxDurability;
         weapon.baseErgonomics = this.baseErgonomics;

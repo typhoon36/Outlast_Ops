@@ -96,121 +96,59 @@ namespace Scripts.UI.SubItem
             UI_InsuranceGearSlot pistolSlot = _slots[(int)Gameobjects.PistolSlot];
             pistolSlot?.SetItem(Managers.Game.PistolWeapon, GetLoadedAmmoText(Managers.Game.PistolWeapon), Managers.Game.PistolWeapon?.caliber);
 
-            // 리그/배낭 내용물 칸은 "그 슬롯에 아이템이 장착돼 있을 때만" 옆에 표시한다.
-            Managers.Game.Inventory.CurrentArmor.TryGetValue(Define.ArmorType.Vest, out ArmorItemData rigGear);
-            bool rigEquipped = rigGear != null && !rigGear.IsNull() && rigGear.id != 0;
-            SetRowActive(_rigContentRow, rigEquipped);
-            if (rigEquipped) BuildContentRow(_rigContentRow, Managers.Game.RigItem);
+            // 내용물 행은 인벤토리와 같은 UI_GridContainer를 읽기전용으로 재사용한다.
+            // 장착한 기어가 있을 때만 켜고, 기어의 containerCols/Rows(없으면 기본값)로 Resize 후 TryAdd.
+            RefreshGearGrid(_rigContentRow, Define.ArmorType.Vest, Managers.Game.RigItem,
+                ArmorItemData.DefaultRigCols, ArmorItemData.DefaultRigRows);
+            RefreshGearGrid(_backpackContentRow, Define.ArmorType.Backpack, Managers.Game.BackpackItem,
+                ArmorItemData.DefaultBackpackCols, ArmorItemData.DefaultBackpackRows);
+            RefreshGearGrid(_pouchContentRow, Define.ArmorType.SecureContainer, Managers.Game.PouchItem,
+                ArmorItemData.DefaultSecureContainerCols, ArmorItemData.DefaultSecureContainerRows);
 
-            Managers.Game.Inventory.CurrentArmor.TryGetValue(Define.ArmorType.Backpack, out ArmorItemData backpackGear);
-            bool backpackEquipped = backpackGear != null && !backpackGear.IsNull() && backpackGear.id != 0;
-            SetRowActive(_backpackContentRow, backpackEquipped);
-            if (backpackEquipped) BuildContentRow(_backpackContentRow, Managers.Game.BackpackItem);
-
-            Managers.Game.Inventory.CurrentArmor.TryGetValue(Define.ArmorType.SecureContainer, out ArmorItemData pouchGear);
-            bool pouchEquipped = pouchGear != null && !pouchGear.IsNull() && pouchGear.id != 0;
-            SetRowActive(_pouchContentRow, pouchEquipped);
-            if (pouchEquipped) BuildContentRow(_pouchContentRow, Managers.Game.PouchItem);
-
-            // 주머니(Pocket)는 신체 고정 슬롯이라 장착 여부와 무관하게 항상 표시하고,
-            // 칸 개수도 항상 1x4(4칸) 고정 - 비어있는 칸도 빈 칸으로 그린다(원작과 동일).
-            SetRowActive(_pocketContentRow, true);
-            BuildFixedContentRow(_pocketContentRow, Managers.Game.PocketItem, PocketSlotCount);
+            // 주머니는 신체 고정 슬롯 - 항상 표시, 4x1 고정.
+            FillGrid(_pocketContentRow, Managers.Game.PocketItem, PocketSlotCount, 1);
         }
 
-        void SetRowActive(Transform row, bool active)
-        {
-            if (row == null) return;
-            row.gameObject.SetActive(active);
-            if (!active)
-                foreach (Transform child in row) Destroy(child.gameObject);
-        }
-
-        // row 하위를 비우고, items에 든 아이템 수만큼 [아이콘+무게] 읽기전용 셀을 새로 만들어 채운다.
-        // 리그/배낭/파우치처럼 "용량이 장착한 기어에 따라 달라지는" 컨테이너용 - 채워진 칸만 그림.
-        // 실제 그리드(UI_GridContainer)를 통째로 재사용하지 않는 이유: 이 미리보기는 드래그/드롭이
-        // 필요 없는 읽기전용 스냅샷이라 UI_GridItem의 드래그 로직까지 끌고 올 필요가 없음.
-        void BuildContentRow(Transform row, System.Collections.Generic.Dictionary<int, ItemData> items)
+        void RefreshGearGrid(Transform row, Define.ArmorType type, System.Collections.Generic.Dictionary<int, ItemData> items,
+                             int defaultCols, int defaultRows)
         {
             if (row == null) return;
 
-            foreach (Transform child in row) Destroy(child.gameObject);
+            Managers.Game.Inventory.CurrentArmor.TryGetValue(type, out ArmorItemData gear);
+            bool equipped = gear != null && !gear.IsNull() && gear.id != 0;
+            row.gameObject.SetActive(equipped);
+            if (!equipped) return;
+
+            int cols = gear.containerCols > 0 ? gear.containerCols : defaultCols;
+            int rows = gear.containerRows > 0 ? gear.containerRows : defaultRows;
+            FillGrid(row, items, cols, rows);
+        }
+
+        // row의 UI_GridContainer를 cols x rows로 다시 만들고 items를 First-Fit으로 채운다(인벤토리 복원과 동일 방식).
+        void FillGrid(Transform row, System.Collections.Generic.Dictionary<int, ItemData> items, int cols, int rows)
+        {
+            if (row == null) return;
+
+            row.gameObject.SetActive(true); // Resize 전에 먼저 켜서 Awake/OnEnable 선행
+            UI_GridContainer grid = row.GetComponent<UI_GridContainer>();
+            if (grid == null)
+            {
+                Debug.LogError($"[{name}] {row.name}에 UI_GridContainer가 없습니다.");
+                return;
+            }
+
+            // 읽기전용: 드래그/클릭/드롭 차단
+            CanvasGroup cg = row.GetComponent<CanvasGroup>();
+            if (cg == null) cg = row.gameObject.AddComponent<CanvasGroup>();
+            cg.blocksRaycasts = false;
+
+            grid.Resize(cols, rows);
             if (items == null) return;
 
             foreach (ItemData item in items.Values)
             {
-                if (item == null) continue;
-                CreateContentCell(row, item);
-            }
-        }
-
-        // 주머니 전용 - 칸 개수가 캐릭터 몸에 고정된(1x4) 컨테이너용. 채워진 칸/빈 칸 상관없이
-        // 항상 slotCount개의 셀을 index 0..slotCount-1 순서대로 그린다(원작처럼 빈 주머니도 칸이 보임).
-        void BuildFixedContentRow(Transform row, System.Collections.Generic.Dictionary<int, ItemData> items, int slotCount)
-        {
-            if (row == null) return;
-
-            foreach (Transform child in row) Destroy(child.gameObject);
-
-            for (int i = 0; i < slotCount; i++)
-            {
-                ItemData item = (items != null && items.TryGetValue(i, out ItemData found)) ? found : null;
-                if (item != null) CreateContentCell(row, item);
-                else CreateEmptyContentCell(row);
-            }
-        }
-
-        void CreateEmptyContentCell(Transform parent)
-        {
-            GameObject cell = new GameObject("ContentCell_Empty", typeof(RectTransform));
-            cell.transform.SetParent(parent, false);
-
-            LayoutElement le = cell.AddComponent<LayoutElement>();
-            le.preferredWidth = ContentCellSize;
-            le.preferredHeight = ContentCellSize;
-
-            Image bg = cell.AddComponent<Image>();
-            bg.color = new Color(1f, 1f, 1f, 0.06f); // CreateContentCell의 빈 배경과 동일 톤 - 채워진 칸과 옅게 구분
-        }
-
-        void CreateContentCell(Transform parent, ItemData item)
-        {
-            GameObject cell = new GameObject("ContentCell", typeof(RectTransform));
-            cell.transform.SetParent(parent, false);
-
-            LayoutElement le = cell.AddComponent<LayoutElement>();
-            le.preferredWidth = ContentCellSize;
-            le.preferredHeight = ContentCellSize;
-
-            Image bg = cell.AddComponent<Image>();
-            bg.color = new Color(1f, 1f, 1f, 0.06f); // 빈 슬롯과 구분되는 옅은 배경
-
-            GameObject iconGo = new GameObject("Icon", typeof(RectTransform));
-            iconGo.transform.SetParent(cell.transform, false);
-            RectTransform irt = iconGo.GetComponent<RectTransform>();
-            irt.anchorMin = Vector2.zero;
-            irt.anchorMax = Vector2.one;
-            irt.offsetMin = new Vector2(2f, 2f);
-            irt.offsetMax = new Vector2(-2f, -2f);
-            Image icon = iconGo.AddComponent<Image>();
-            icon.sprite = item.itemIcon;
-            icon.color = item.itemIcon != null ? Color.white : Color.clear;
-            icon.preserveAspect = true;
-
-            if (item.weight > 0f)
-            {
-                GameObject weightGo = new GameObject("Weight", typeof(RectTransform));
-                weightGo.transform.SetParent(cell.transform, false);
-                RectTransform wrt = weightGo.GetComponent<RectTransform>();
-                wrt.anchorMin = new Vector2(0f, 0f);
-                wrt.anchorMax = new Vector2(1f, 0f);
-                wrt.pivot = new Vector2(0.5f, 0f);
-                wrt.sizeDelta = new Vector2(0f, 12f);
-                TextMeshProUGUI weightText = weightGo.AddComponent<TextMeshProUGUI>();
-                weightText.text = $"{item.weight:0.#}";
-                weightText.fontSize = 9f;
-                weightText.alignment = TextAlignmentOptions.Center;
-                weightText.color = Color.white;
+                if (item == null || item.IsNull() || item.id == 0) continue;
+                grid.TryAdd(item);
             }
         }
 
@@ -223,33 +161,16 @@ namespace Scripts.UI.SubItem
 
             // 현재 내구도 / 최대 내구도 표시.
             // 부위별 내구도가 갈릴 수 있어 가장 닳은 파츠 기준(MinPartDurability)으로 요약
+            // maxDurability <= 0 이면 내구도 시스템이 없는 아이템(모자/가방 등)이라 "0/0" 대신 숨김(null).
             string durabilityText
-                = (armor != null && !armor.IsNull()) ? $"{armor.MinPartDurability()}/{armor.maxDurability}" : null;
+                = (armor != null && !armor.IsNull() && armor.maxDurability > 0)
+                    ? $"{armor.MinPartDurability()}/{armor.maxDurability}" : null;
 
             slot.SetItem(armor, durabilityText);
         }
 
-        // 탄창이 결합된 상태라면 그 탄창의 "현재 잔탄/용량"을 표시.
-        // 탄창이 없거나(빈 총) 무기 자체가 비어있으면 숨김(null 반환).
+        // 리볼버 실린더 / 샷건 튜브 / 꽂힌 탄창의 "현재/최대". 무기 데이터에서 직접 읽으므로 플레이어가 없는 화면에서도 동작.
         string GetLoadedAmmoText(WeaponItemData weapon)
-        {
-            if (weapon.IsNull() == true || weapon.id == 0) return null;
-
-            PlayerController player = Managers.Game.GetPlayer()?.GetComponent<PlayerController>();
-            if (player == null) return null;
-
-            foreach (WeaponController controller in player.Weapons)
-            {
-                if (controller.IsNull() == true || controller.WeaponItemId != weapon.id) continue;
-
-                // 무기는 있지만 탄창 미결합  
-                MagazineItemData mag = controller.LoadedMagazine;
-                if (mag == null) return null; //숫자 자체를 안 보여줌
-
-                return $"{mag.currentAmmoCount}/{mag.capacity}";
-            }
-
-            return null;
-        }
+            => weapon == null || weapon.IsNull() || weapon.id == 0 ? null : weapon.AmmoDisplayText();
     }
 }

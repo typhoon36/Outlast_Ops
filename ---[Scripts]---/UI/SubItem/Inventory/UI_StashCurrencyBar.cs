@@ -30,13 +30,13 @@ namespace Scripts.UI.SubItem
 
             // 재화 표시 갱신
             if (_creditText != null)
-                _creditText.text = stats.GetCurrency(Define.Currency.Credit).ToString("N0");
+                _creditText.text = $"C : {stats.GetCurrency(Define.Currency.Credit).ToString("N0")}";
 
             if (_tetherText != null)
-                _tetherText.text = stats.GetCurrency(Define.Currency.TetherCoin).ToString("N0");
+                _tetherText.text = $"T : {stats.GetCurrency(Define.Currency.TetherCoin).ToString("N0")}";
 
             if (_chronoText != null)
-                _chronoText.text = stats.GetCurrency(Define.Currency.ChronoChip).ToString("N0");
+                _chronoText.text = $"CP : {stats.GetCurrency(Define.Currency.ChronoChip).ToString("N0")}";
         }
     }
 }

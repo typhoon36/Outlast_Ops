@@ -20,14 +20,18 @@ namespace Scripts.Contents.Controllers.Player.Weapon
         {
             base.Initialize(owner, rightHand);
 
-            WeaponItemData weaponData = Managers.Game.CurrentWeapon;
+            WeaponItemData weaponData = ResolveWeaponData(); // 보조무기 슬롯의 샷건도 자기 데이터를 찾도록
             if (weaponData == null || weaponData.IsNull()) return;
 
-            tubeMagazine = new MagazineItemData
+            // 튜브를 무기 데이터에 저장해 두고 "같은 객체"로 물려받는다.
+            // -> 사격으로 줄어든 탄, 장전한 탄이 스태시/보험 화면/다음 레이드까지 그대로 이어진다.
+            tubeMagazine = weaponData.TubeMag;
+            if (tubeMagazine == null)
             {
-                caliber = weaponData.caliber,
-                capacity = tacWeaponSettings.ammoCapacity, // 시트 balance값 재사용 (예: 8발 튜브)
-            };
+                tubeMagazine = new MagazineItemData { caliber = weaponData.caliber };
+                weaponData.SetTubeMag(tubeMagazine);
+            }
+            tubeMagazine.capacity = tacWeaponSettings.ammoCapacity; // 시트 balance값 재사용 (예: 8발 튜브)
             AttachMagazine(tubeMagazine); // 약실 비어있으므로 이 시점엔 챔버링 안 됨 - 정상
         }
 
