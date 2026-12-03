@@ -27,6 +27,8 @@ public class UI_QuickSlot : MonoBehaviour, IGridDropTarget, IBeginDragHandler, I
 
     ItemData _item;
     bool _isWeaponSlot;
+    WeaponItemData _shownWeapon;   // 무기 슬롯이 현재 표시 중인 장착 무기 (변경 감지용)
+    int _shownCount = -1;          // 아이템 슬롯이 현재 표시 중인 개수 (변경 감지용)
     bool _isShowingProgress;
 
     // 퀵슬롯끼리 순서 변경 / 드래그로 배정 해제 지원용.
@@ -37,6 +39,11 @@ public class UI_QuickSlot : MonoBehaviour, IGridDropTarget, IBeginDragHandler, I
 
     // 켜져 있는 모든 퀵슬롯 (인게임 퀵바 + 인벤 퀵바 동기화용)
     static readonly List<UI_QuickSlot> _instances = new List<UI_QuickSlot>();
+
+    // 지금 손에 든 무기의 퀵슬롯 번호(1~3). 0이면 맨손/레이드 밖.
+    // static으로 둬서 인게임 퀵바와 인벤 퀵바가 같은 선택 표시를 공유한다.
+    static int _activeWeaponKey;
+
 
     void Awake()
     {
@@ -75,6 +82,34 @@ public class UI_QuickSlot : MonoBehaviour, IGridDropTarget, IBeginDragHandler, I
     {
         UI_GridContainer.OnItemRemovedGlobal -= OnItemRemovedElsewhere;
     }
+
+    // 켜져 있는 동안(인벤 팝업이 열려 있거나 HUD가 보이는 동안) 데이터가 바뀌면 바로 반영한다.
+    // 장착/교체/해제나 퀵슬롯 등록이 어떤 경로로 일어나도(드래그, 컨텍스트 메뉴, 세이브 복원 등) 놓치지 않기 위함.
+    // 비교만 하고 달라졌을 때만 갱신하므로 비용은 거의 없다.
+    void Update()
+    {
+        if (Managers.Game == null) return;
+
+        if (isWeaponSlotReserved)
+        {
+            if (PeekEquippedWeapon(key) != _shownWeapon) ApplyEquippedWeapon();
+            return;
+        }
+
+        var list = Managers.Game.QuickSlotList;
+        ItemData assigned = null;
+        if (list != null) list.TryGetValue(key, out assigned);
+
+        if (assigned != _item)
+        {
+            RestoreFromList();   // 다른 곳에서 등록/해제됨
+        }
+        else if (_item != null && _item.itemCount != _shownCount)
+        {
+            SetUseItem(_item);   // 개수 변화(사용/합치기) 반영
+        }
+    }
+
     public bool CanAccept(ItemData item) => !isWeaponSlotReserved && !_isWeaponSlot && item is UseItemData u && u.CanQuickSlot;
 
     public void OnGridItemDropped(UI_GridItem gridItem)
@@ -91,6 +126,7 @@ public class UI_QuickSlot : MonoBehaviour, IGridDropTarget, IBeginDragHandler, I
 
         _item = item;
         _isWeaponSlot = false;
+        _shownCount = item.itemCount;
 
         icon.sprite = item.itemIcon;
         icon.color = Color.white;
@@ -106,29 +142,68 @@ public class UI_QuickSlot : MonoBehaviour, IGridDropTarget, IBeginDragHandler, I
         if (selectedOutline != null) selectedOutline.SetActive(false);
     }
 
-    public void SetWeaponInfo(string weaponName, Sprite weaponIcon, bool isSelected)
+    // 1~3번 슬롯이 보여줄 장착 무기. 데이터 원본은 인벤 장착 슬롯(UI_WeaponSlot)과 같은 Managers.Game 값이다.
+    // 순서는 PlayerController.GetEquippedWeaponData와 동일: 1=주무기1, 2=주무기2, 3=권총
+    static WeaponItemData PeekEquippedWeapon(int slotKey)
     {
-        _item = null;
-        _isWeaponSlot = true;
+        if (Managers.Game == null) return null;
 
-        icon.sprite = weaponIcon;
-        icon.color = Color.white;
-        icon.enabled = weaponIcon != null;
+        WeaponItemData weapon;
+        switch (slotKey)
+        {
+            case 1: weapon = Managers.Game.CurrentWeapon; break;
+            case 2: weapon = Managers.Game.SecondaryWeapon; break;
+            case 3: weapon = Managers.Game.PistolWeapon; break;
+            default: return null;
+        }
 
-        if (nameText != null) nameText.text = weaponName;
-        if (countText != null) countText.gameObject.SetActive(false);
-        if (selectedOutline != null) selectedOutline.SetActive(isSelected);
+        return (weapon.IsNull() || weapon.id == 0) ? null : weapon;
     }
 
-    // 무기 표시를 해제하고 저장된 퀵슬롯 아이템 배정(QuickSlotList)으로 되돌린다.
-    // 장착한 무기가 사라진 슬롯(주무기/권총 해제)에 호출한다.
-    public void ClearWeaponInfo()
+    static WeaponItemData GetEquippedWeapon(int slotKey)
     {
-        if (isWeaponSlotReserved || !_isWeaponSlot) return;
+        WeaponItemData weapon = PeekEquippedWeapon(slotKey);
+        if (weapon != null) weapon.RestoreAssets();   // 세이브 복원 직후라면 아이콘이 비어 있을 수 있음
+        return weapon;
+    }
 
-        _isWeaponSlot = false;
-        if (selectedOutline != null) selectedOutline.SetActive(false);
-        RestoreFromList();
+    // 무기 전용 슬롯(1~3번)에 장착한 무기를 표시한다. 장착한 게 없으면 빈 슬롯으로 되돌린다.
+    void ApplyEquippedWeapon()
+    {
+        WeaponItemData weapon = GetEquippedWeapon(key);
+        _item = null;
+        _shownWeapon = weapon;
+
+        if (weapon == null)
+        {
+            _isWeaponSlot = false;
+            ShowEmpty();
+            if (selectedOutline != null) selectedOutline.SetActive(false);
+            return;
+        }
+
+        _isWeaponSlot = true;
+
+        if (icon != null)
+        {
+            icon.sprite = weapon.itemIcon;
+            icon.color = Color.white;
+            icon.enabled = weapon.itemIcon != null;
+        }
+
+        if (nameText != null) nameText.text = Loc.Get(weapon.itemName);
+        if (countText != null) countText.gameObject.SetActive(false);
+        if (selectedOutline != null) selectedOutline.SetActive(_activeWeaponKey == key);
+    }
+
+    /// <summary>
+    /// 지금 들고 있는 무기의 퀵슬롯 번호(1~3)를 알린다. 0이면 맨손.
+    /// 인게임 퀵바와 인벤 퀵바의 선택 표시를 함께 갱신한다.
+    /// </summary>
+    public static void SetActiveWeaponKey(int slotKey)
+    {
+        _activeWeaponKey = slotKey;
+        RefreshAll();
     }
 
     public void SetSelected(bool isSelected)
@@ -255,6 +330,8 @@ public class UI_QuickSlot : MonoBehaviour, IGridDropTarget, IBeginDragHandler, I
     // 비어있는 슬롯 표시: 이미지는 끄고 이름/개수는 비움
     void ShowEmpty()
     {
+        _shownCount = -1;
+
         if (icon != null)
         {
             icon.sprite = null;
@@ -266,13 +343,22 @@ public class UI_QuickSlot : MonoBehaviour, IGridDropTarget, IBeginDragHandler, I
     }
 
     /// <summary>
-    /// 저장된 퀵슬롯 배정(QuickSlotList)을 이 슬롯에 반영한다.
-    /// 등록된 게 없으면 비어있는 표시로 되돌린다. 무기 슬롯은 건드리지 않는다.
+    /// 이 슬롯을 최신 데이터로 맞춘다.
+    /// 무기 전용 슬롯(1~3번)은 장착한 무기를, 나머지는 저장된 퀵슬롯 배정(QuickSlotList)을 반영한다.
+    /// 등록된 게 없으면 비어있는 표시로 되돌린다.
     /// </summary>
     public void RestoreFromList()
     {
-        if (isWeaponSlotReserved || _isWeaponSlot) return;
         if (Managers.Game == null) return;
+
+        // 무기 전용 슬롯은 아이템 배정(QuickSlotList)이 아니라 "장착한 무기"를 보여준다.
+        if (isWeaponSlotReserved)
+        {
+            ApplyEquippedWeapon();
+            return;
+        }
+
+        if (_isWeaponSlot) return;
 
         var list = Managers.Game.QuickSlotList;
         if (list != null && list.TryGetValue(key, out ItemData saved) && saved != null)

@@ -432,6 +432,7 @@ namespace Scripts.UI.Scene
             Scripts.Controller.Player.PlayerController.OnActiveWeaponChanged -= RefreshWeaponSlots;
             PlayerInputHandler.OnExtractListRequested -= ToggleExtractList;
             SettingService.OnGameUIChanged -= ApplyGameUISettings;
+            UI_QuickSlot.SetActiveWeaponKey(0);   // 레이드가 끝나면 선택 표시 해제
         }
 
         //퀵슬롯에 있는 아이템 사용
@@ -528,28 +529,26 @@ namespace Scripts.UI.Scene
             GetObject((int)Gameobjects.InteractMultiPanel)?.SetActive(false);
         }
 
-        // 무기 슬롯 UI 갱신: 퀵슬롯 1/2/3번에 장착한 주무기1/주무기2/권총만 표시한다.
-        // (이전에는 weaponPrefabs 전체 10개를 1~10번에 표시해서 장착하지 않은 무기도 선택됐다)
+        // 무기 슬롯 UI 갱신: 어떤 무기를 들고 있는지(선택 표시)만 퀵슬롯에 알린다.
+        // 아이콘/이름은 UI_QuickSlot이 장착 데이터(Managers.Game)에서 직접 읽으므로
+        // 이 이벤트가 오지 않는 스태시/인벤 화면에서도 장착한 무기가 자동으로 보인다.
         void RefreshWeaponSlots(int activeIndex)
         {
             var player = Managers.Game.GetPlayer()?.GetComponent<Scripts.Controller.Player.PlayerController>();
             if (player == null || player.Weapons == null) return;
 
+            int activeKey = 0;   // 1/2/3 = 주무기1/주무기2/권총, 0 = 맨손
             for (int slotIndex = 0; slotIndex < Scripts.Controller.Player.PlayerController.WeaponSlotCount; slotIndex++)
             {
-                UI_QuickSlot slot = QuickBarList.Find(q => q.key == slotIndex + 1);
-                if (slot == null) continue;
-
                 int weaponIndex = player.FindWeaponIndexForSlot(slotIndex);
-                if (weaponIndex < 0)
+                if (weaponIndex >= 0 && weaponIndex == activeIndex)
                 {
-                    slot.ClearWeaponInfo();   // 비어 있으면 퀵슬롯 아이템 배정을 다시 반영
-                    continue;
+                    activeKey = slotIndex + 1;
+                    break;
                 }
-
-                var weapon = player.Weapons[weaponIndex];
-                slot.SetWeaponInfo(weapon.DisplayName, weapon.DisplayIcon, weaponIndex == activeIndex);
             }
+
+            UI_QuickSlot.SetActiveWeaponKey(activeKey);
         }
 
         // 탈출구 목록 (O 두 번 탭)

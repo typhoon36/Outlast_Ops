@@ -108,6 +108,8 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
 
         RefreshNameText();
 
+        UI_QuickSlot.RefreshAll();   // 장착한 무기를 퀵슬롯 1~3번에 자동 표시
+
         _lastAmmoText = null;
         RefreshAmmoText();
 
@@ -277,6 +279,7 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
         weaponItem = null;
 
         RefreshNameText();
+        UI_QuickSlot.RefreshAll();   // 장착 해제된 무기를 퀵슬롯 1~3번에서 제거
         _lastAmmoText = null;
         RefreshAmmoText();
     }
