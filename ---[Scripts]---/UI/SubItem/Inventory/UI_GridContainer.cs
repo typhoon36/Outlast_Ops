@@ -362,7 +362,12 @@ public class UI_GridContainer : MonoBehaviour, IDropHandler
         ItemData item = draggedItem.Item;
         int width = draggedItem.EffectiveWidth;
         int height = draggedItem.EffectiveHeight;
-        if (!CanPlace(width, height, cell.x, cell.y, draggedItem, item)) return;
+        if (!CanPlace(width, height, cell.x, cell.y, draggedItem, item))
+        {
+            // 빈 칸이 아니면 겹친 아이템 1개와 자리를 맞교환한다. 불가능하면 원위치 복귀.
+            TrySwapDraggedItem(draggedItem, cell, true);
+            return;
+        }
 
         bool rotated = draggedItem.IsRotated;
         UI_GridContainer source = draggedItem.Container;
@@ -387,6 +392,136 @@ public class UI_GridContainer : MonoBehaviour, IDropHandler
         // 실패 시 DraggingItem을 유지해 UI_GridItem.OnEndDrag가 원위치로 복귀시킨다.
         DraggingItem = null;
     }
+
+    #region ── 맞교환(Swap) ──────────────────────────────────────────────────────────
+    /// <summary>드래그 중인 아이템을 이 칸에 놓았을 때 맞교환이 가능한지(하이라이트 표시용).</summary>
+    public bool CanSwap(UI_GridItem dragged, Vector2Int cell) => TrySwapDraggedItem(dragged, cell, false);
+
+    static bool RectsOverlap(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh)
+        => ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
+
+    // 지정한 영역 안에 (무시할 사각형 둘을 빼고) 점유된 칸이 없는지 검사한다.
+    // CanPlace의 ignore는 아이템의 "현재" 회전 기준 크기를 쓰는데, 드래그 중엔 회전이 원래 점유 칸과 다를 수 있어
+    // 맞교환에서는 원래 점유 영역을 사각형으로 직접 넘긴다.
+    bool CanPlaceIgnoringRects(int w, int h, int col, int row, ItemData item, RectInt? ignoreA, RectInt? ignoreB)
+    {
+        if (restrictToQuestItems && item != null && item.isQuestItem == false) return false;
+        if (!restrictToQuestItems && item != null && item.isQuestItem) return false;
+        if (col < 0 || row < 0 || col + w > _cols || row + h > _rows) return false;
+
+        for (int r = row; r < row + h; r++)
+            for (int c = col; c < col + w; c++)
+            {
+                if (ignoreA.HasValue && ignoreA.Value.Contains(new Vector2Int(c, r))) continue;
+                if (ignoreB.HasValue && ignoreB.Value.Contains(new Vector2Int(c, r))) continue;
+                if (_occupied[c, r]) return false;
+            }
+        return true;
+    }
+
+    static bool IsLoadingTarget(ItemData dragged, ItemData target)
+    {
+        // 탄약을 같은 구경의 탄창/리볼버에 놓은 경우(가득 찼어도)는 맞교환이 아니라 장전 시도/안내 문구가 우선이다.
+        if (dragged is AmmoItemData ammo)
+        {
+            if (target is MagazineItemData m && m.caliber == ammo.caliber) return true;
+            if (target is WeaponItemData w && w.IsRevolver && w.caliber == ammo.caliber) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 드롭 영역에 겹친 아이템이 정확히 1개일 때 두 아이템의 자리를 맞바꾼다. commit=false면 가능 여부만 본다.
+    /// 같은 컨테이너/다른 컨테이너 모두 지원한다. 미수색/잠금 아이템, 병합·장전 대상은 제외한다.
+    /// </summary>
+    bool TrySwapDraggedItem(UI_GridItem dragged, Vector2Int cell, bool commit)
+    {
+        UI_GridContainer source = dragged.Container;
+        if (source == null || dragged.IsLocked || !dragged.IsSearched) return false;
+        if (!source._placed.TryGetValue(dragged, out Vector2Int sourcePos)) return false;
+
+        ItemData dItem = dragged.Item;
+        bool wantRotated = dragged.IsRotated;
+        int dW = wantRotated ? dItem.gridHeight : dItem.gridWidth;
+        int dH = wantRotated ? dItem.gridWidth : dItem.gridHeight;
+
+        // 드래그 시작 시점의 점유 영역 (R키로 돌렸어도 실제로 점유 중인 칸은 이쪽이다)
+        bool originRotated = dragged.OriginRotated;
+        int oldW = originRotated ? dItem.gridHeight : dItem.gridWidth;
+        int oldH = originRotated ? dItem.gridWidth : dItem.gridHeight;
+        RectInt draggedOldRect = new RectInt(sourcePos.x, sourcePos.y, oldW, oldH);
+
+        if (cell.x < 0 || cell.y < 0 || cell.x + dW > _cols || cell.y + dH > _rows) return false;
+
+        // 1) 드롭 영역에 겹치는 아이템 수집 (자기 자신 제외)
+        UI_GridItem other = null;
+        Vector2Int otherPos = default;
+        foreach (var kv in _placed)
+        {
+            if (kv.Key == dragged) continue;
+            UI_GridItem gi = kv.Key;
+            if (!RectsOverlap(cell.x, cell.y, dW, dH, kv.Value.x, kv.Value.y, gi.EffectiveWidth, gi.EffectiveHeight)) continue;
+            if (other != null) return false; // 2개 이상 겹치면 맞교환 불가
+            other = gi;
+            otherPos = kv.Value;
+        }
+        if (other == null || other.IsLocked || !other.IsSearched) return false;
+
+        ItemData oItem = other.Item;
+        if (oItem.id == dItem.id) return false;                    // 같은 아이템은 병합 규칙이 담당
+        if (other.CanAccept(dItem) || IsLoadingTarget(dItem, oItem)) return false; // 장전/장착/병합이 우선
+
+        int oW = other.EffectiveWidth, oH = other.EffectiveHeight;
+        RectInt otherRect = new RectInt(otherPos.x, otherPos.y, oW, oH);
+        bool sameContainer = source == this;
+
+        // 2) 드래그한 아이템이 상대 자리(+자기 원래 자리)를 쓰고 들어갈 수 있는가
+        if (!CanPlaceIgnoringRects(dW, dH, cell.x, cell.y, dItem, otherRect, sameContainer ? draggedOldRect : (RectInt?)null))
+            return false;
+
+        // 3) 상대 아이템이 드래그한 아이템의 원래 컨테이너로 돌아갈 자리가 있는가 (같은 칸 우선, 없으면 첫 빈 칸)
+        Vector2Int? spot = null;
+        RectInt draggedNewRect = new RectInt(cell.x, cell.y, dW, dH);
+        RectInt? ignoreInSource = draggedOldRect;
+        RectInt? ignoreOtherInSource = sameContainer ? otherRect : (RectInt?)null;
+
+        bool Fits(int c, int r)
+        {
+            if (!source.CanPlaceIgnoringRects(oW, oH, c, r, oItem, ignoreInSource, ignoreOtherInSource)) return false;
+            // 같은 컨테이너면 방금 정한 드래그 아이템의 새 자리와 겹치면 안 된다
+            return !(sameContainer && RectsOverlap(c, r, oW, oH, draggedNewRect.x, draggedNewRect.y, dW, dH));
+        }
+
+        if (Fits(sourcePos.x, sourcePos.y)) spot = sourcePos;
+        for (int r = 0; spot == null && r <= source._rows - oH; r++)
+            for (int c = 0; spot == null && c <= source._cols - oW; c++)
+                if (Fits(c, r)) spot = new Vector2Int(c, r);
+
+        if (spot == null)
+        {
+            if (commit) Managers.UI.MakeSubItem<UI_Guide>().SetInfo("교체할 공간이 없습니다.", Color.yellow);
+            return false;
+        }
+
+        if (!commit) return true;
+
+        // 4) 확정: 둘 다 제거한 뒤 서로의 자리에 다시 배치한다.
+        bool otherRotated = other.IsRotated;
+        dragged.SetRotated(originRotated); // RemoveItem은 EffectiveWidth/Height로 점유를 해제하므로 원래 회전으로 맞춘다
+
+        RemoveItem(other);
+        source.RemoveItem(dragged);
+
+        if (source.IsLootSource && !IsLootSource) Managers.Game.Stats.OnItemLooted(dItem);
+        if (IsLootSource && !source.IsLootSource) Managers.Game.Stats.OnItemLooted(oItem);
+
+        AddItem(dItem, cell.x, cell.y, wantRotated);
+        source.AddItem(oItem, spot.Value.x, spot.Value.y, otherRotated);
+
+        DraggingItem = null;
+        return true;
+    }
+    #endregion
 
     #region ── 유틸 ──────────────────────────────────────────────────────────────────
     void SetOccupied(int col, int row, int w, int h, bool val)

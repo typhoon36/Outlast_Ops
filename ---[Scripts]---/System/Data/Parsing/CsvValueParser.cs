@@ -1,8 +1,9 @@
 using System.Globalization;
 
-/// <summary>
-/// CSV 문자열을 숫자 값으로 변환하는 유틸리티입니다.
-/// </summary>
+/*
+ * File : CsvValueParser.cs
+ * Desc : CSV 문자열을 숫자 값으로 변환하는 유틸리티.
+ */
 public static class CsvValueParser
 {
     /// <summary>

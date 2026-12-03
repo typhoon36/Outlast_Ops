@@ -185,44 +185,84 @@ public partial class UI_ShopPopup
     /// </summary>
     int GrantPurchaseItems(int itemId, int quantity)
     {
+        UI_GridContainer stashContainer = GetStashContainer();
+        bool useStash = stashContainer != null;
+        var targets = new System.Collections.Generic.List<UI_GridContainer>();
+        if (useStash) targets.Add(stashContainer);
+        else targets.AddRange(UI_GridContainer.PlayerCarriedContainers);
+
+        bool hasFence = TryGetFenceCondition(itemId, out float cond);
         int grantedCount = 0;
-        for (int i = 0; i < quantity; i++)
+
+        while (grantedCount < quantity)
         {
             ItemData purchased = Managers.Data.CallItem(itemId);
             if (purchased == null) break;
-            if (TryGetFenceCondition(itemId, out float cond))
+            if (hasFence) FenceStockRules.ApplyCondition(purchased, cond); // Fence 중고 내구도 적용
+
+            int remaining = quantity - grantedCount;
+
+            // 스택형(탄약 등)은 무조건 겹친다: 기존 스택의 빈 자리를 먼저 채우고, 남으면 최대 스택 단위로 새 칸에 배치.
+            if (purchased.itemMaxCount > 1 && !hasFence)
             {
-                FenceStockRules.ApplyCondition(purchased, cond); // Fence 중고 내구도 적용
+                int merged = FillExistingStacks(targets, purchased, remaining);
+                grantedCount += merged;
+                remaining -= merged;
+                if (remaining <= 0) break;
+
+                purchased.itemCount = Mathf.Min(purchased.itemMaxCount, remaining);
+            }
+            else
+            {
+                purchased.itemCount = 1;
             }
 
-            // 타르코프처럼 구매한 아이템은 스태시로 들어간다. 상점의 스태시 그리드를 먼저 쓰고,
-            // 그 그리드를 쓸 수 없을 때(없음)만 기존 휴대 그리드로 넘어간다.
-            bool added = false;
-            UI_GridContainer stashContainer = GetStashContainer();
-            if (stashContainer != null && stashContainer.TryAdd(purchased))
-            {
-                // 상점의 스태시 그리드는 UI 사본이라 데이터(InvenItem)에 직접 반영해야 스태시 화면에서 보인다.
-                Managers.Game.AddInvenItem(purchased);
-                SyncInvenStash(purchased, true);   // 인벤토리 팝업의 스태시 그리드에도 즉시 반영
-                added = true;
-            }
-            else if (stashContainer == null)
-            {
-                foreach (UI_GridContainer container in UI_GridContainer.PlayerCarriedContainers)
-                {
-                    if (container.TryAdd(purchased))
-                    {
-                        added = true;
-                        break;
-                    }
-                }
-            }
-
-            if (!added) break;
-            grantedCount++;
+            if (!TryPlacePurchased(targets, useStash, purchased)) break;
+            grantedCount += purchased.itemCount;
         }
 
         return grantedCount;
+    }
+
+    // 같은 id의 미충전 스택에 amount만큼 채우고 실제로 채운 수를 반환한다.
+    int FillExistingStacks(System.Collections.Generic.List<UI_GridContainer> targets, ItemData sample, int amount)
+    {
+        int filled = 0;
+        foreach (UI_GridContainer container in targets)
+        {
+            foreach (UI_GridItem gi in new System.Collections.Generic.List<UI_GridItem>(container.GetPlacedItems()))
+            {
+                if (filled >= amount) return filled;
+                ItemData existing = gi.Item;
+                if (existing == null || existing.id != sample.id || existing.itemCount >= existing.itemMaxCount) continue;
+                if (!UI_GridItem.CanStackTogether(existing, sample)) continue;
+
+                int add = Mathf.Min(existing.itemMaxCount - existing.itemCount, amount - filled);
+                existing.itemCount += add;
+                filled += add;
+                gi.RefreshUI();
+                UI_InvenPopup.Instance?.RefreshStashItem(existing); // 인벤토리 팝업 스태시 그리드 표시 갱신
+            }
+        }
+        return filled;
+    }
+
+    bool TryPlacePurchased(System.Collections.Generic.List<UI_GridContainer> targets, bool useStash, ItemData purchased)
+    {
+        // 타르코프처럼 구매한 아이템은 스태시로 들어간다. 스태시 그리드가 없을 때만 휴대 그리드를 쓴다.
+        foreach (UI_GridContainer container in targets)
+        {
+            if (!container.TryAdd(purchased)) continue;
+
+            if (useStash)
+            {
+                // 상점의 스태시 그리드는 UI 사본이라 데이터(InvenItem)에 직접 반영해야 스태시 화면에서 보인다.
+                Managers.Game.AddInvenItem(purchased);
+                SyncInvenStash(purchased, true);
+            }
+            return true;
+        }
+        return false;
     }
     #endregion
 }

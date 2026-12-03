@@ -1,10 +1,12 @@
 using UnityEngine;
 
-/*
- * 몬스터 행동 결정 시스템
- */
+
 namespace Scripts.Contents.Controllers.Monster
 {
+    /*
+     * File: MonsterDecision.cs
+     * Desc: 몬스터 행동 결정 시스템
+     */
     public sealed class MonsterDecision
     {
         readonly MonsterMemory _memory;

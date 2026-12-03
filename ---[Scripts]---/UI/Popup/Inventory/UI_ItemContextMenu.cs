@@ -189,20 +189,21 @@ public class UI_ItemContextMenu : UI_Popup
             return;
         }
 
-        if (Managers.Game.CurrentWeapon != weapon)
+        if (Managers.Game.CurrentWeapon != weapon && Managers.Game.SecondaryWeapon != weapon
+            && Managers.Game.PistolWeapon != weapon)
         {
             Guide("장착 중인 무기만 재장전할 수 있습니다.");
             return;
         }
 
-        MagazineItemData mag = Managers.Game.FindReloadableMagazine(weapon.caliber);
-        if (mag == null)
+        // 확인만 한다. 여기서 탄창을 그리드에서 꺼내면 wc.ReloadWeapon()이 다시 찾지 못해 탄창이 사라진다.
+        if (!Managers.Game.HasReloadableMagazine(weapon.caliber))
         {
             Guide("탄창이 없습니다.");
             return;
         }
 
-        WeaponController wc = Managers.Game.GetPlayer()?.GetComponent<PlayerController>()?.GetActiveWeaponOrNull();
+        WeaponController wc = Managers.Game.GetPlayer()?.GetComponent<PlayerController>()?.FindWeaponByItemId(weapon.id);
         if (wc == null)
         {
             Guide("무기를 장착 중이 아닙니다.");

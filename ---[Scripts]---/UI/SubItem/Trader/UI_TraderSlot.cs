@@ -54,6 +54,31 @@ namespace Scripts.UI.SubItem
 
             return true;
         }
+        void Update()
+        {
+            if (_traderData.IsNull() == true) return;
+
+            _timerAccum += Time.deltaTime;
+            if (_timerAccum < 1f) return;
+            _timerAccum = 0f;
+
+            RefreshTimerText();
+        }
+        void OnDisable()
+        {
+            if (_infoTooltip != null)
+            {
+                _infoTooltip.Hide();
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (_infoTooltip != null)
+            {
+                Destroy(_infoTooltip.gameObject);
+            }
+        }
 
         public void SetInfo(TraderData traderData, UI_Popup ownerPopup = null)
         {
@@ -122,21 +147,10 @@ namespace Scripts.UI.SubItem
             timerText.text = ts.ToString(@"hh\:mm\:ss");
         }
 
-        void Update()
-        {
-            if (_traderData.IsNull() == true) return;
-
-            _timerAccum += Time.deltaTime;
-            if (_timerAccum < 1f) return;
-            _timerAccum = 0f;
-
-            RefreshTimerText();
-        }
-
         /// <summary>
         /// 이 탭이 현재 열려있는 상인인지 표시
+        /// true: 선택됨, false: 선택되지 않음
         /// </summary>
-        /// <permission cref="selected">true: 선택됨, false: 선택되지 않음</permission>
         public void SetSelected(bool selected)
         {
             GameObject highlight = GetObject((int)Gameobjects.SelectedHighlight);
@@ -199,21 +213,5 @@ namespace Scripts.UI.SubItem
             }
         }
         #endregion
-
-        void OnDisable()
-        {
-            if (_infoTooltip != null)
-            {
-                _infoTooltip.Hide();
-            }
-        }
-
-        void OnDestroy()
-        {
-            if (_infoTooltip != null)
-            {
-                Destroy(_infoTooltip.gameObject);
-            }
-        }
     }
 }

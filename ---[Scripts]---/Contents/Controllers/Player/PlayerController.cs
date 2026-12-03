@@ -12,7 +12,12 @@ using UnityEngine;
 
 namespace Scripts.Controller.Player
 {
-
+    /*
+     * File : PlayerController.cs
+     * Desc : 플레이어 메인 컨트롤러.
+     *        무기 장착/교체/발사 입력 처리, 조준, 상호작용(대상 탐색, 지속 상호작용, 다중 옵션), 퀵슬롯 단축키를 총괄한다.
+     *        이동은 PlayerMotor, 시점은 PlayerLook, 입력은 PlayerInputHandler에 위임한다.
+     */
     [AddComponentMenu("Scripts/Player/Player Controller")]
     public class PlayerController : KShooterCharacter
     {
@@ -529,6 +534,12 @@ namespace Scripts.Controller.Player
 
             OnSelectWeapon(index);
             return _activeWeaponIndex == index && !_isUnarmed;
+        }
+
+        // 인벤토리 UI에서 탄창을 꽂거나 뺄 때, 미리 스폰해 둔 무기 컨트롤러를 아이템 id로 찾는다.
+        public WeaponController FindWeaponByItemId(int weaponItemId)
+        {
+            return _weapons?.Find(w => w.IsNull() == false && w.WeaponItemId == weaponItemId);
         }
 
         public void OnChangeFireMode()

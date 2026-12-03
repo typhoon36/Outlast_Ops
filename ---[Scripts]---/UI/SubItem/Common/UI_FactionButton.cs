@@ -2,11 +2,10 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /*
- * File: UI_FactionButton.cs
- *  Desc : 진영 선택 카드 (VIPER / ODA)
- *  UI_CustomScene의 Panel_Faction 하위에 좌/우 2개 고정 배치되어 클릭 시 선택 콜백 호출.
- *  전신 캐릭터는 정적 이미지가 아니라 CharacterCustom이 상시 렌더 중인 RenderTexture를
- *  RawImage로 그대로 표시한다
+ * File : UI_FactionButton.cs
+ * Desc : 진영 선택 카드(VIPER / ODA).
+ *        UI_CustomScene의 Panel_Faction 하위에 좌/우 2개 고정 배치되어 클릭 시 선택 콜백을 호출한다.
+ *        전신 캐릭터는 정적 이미지가 아니라 CharacterCustom이 상시 렌더 중인 RenderTexture를 RawImage로 그대로 표시한다.
  */
 namespace Scripts.UI.SubItem
 {

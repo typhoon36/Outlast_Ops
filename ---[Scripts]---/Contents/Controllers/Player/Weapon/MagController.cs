@@ -4,6 +4,11 @@ using UnityEngine;
 
 namespace Scripts.Contents.Controllers.Player.Weapon
 {
+    /*
+    * File : MagController.cs
+    * Desc : 무기 탄창 표시용 애니메이션 컨트롤러.
+    *        현재 장탄수에 맞춰 탄약 진행도(_magProgress)를 보간하고 애니메이터 파라미터로 넘긴다.
+    */
     [AddComponentMenu("Scripts/Mag Controller")]
     public class MagController : MonoBehaviour
     {
@@ -18,14 +23,14 @@ namespace Scripts.Contents.Controllers.Player.Weapon
 
         protected float _bulletAnimLength;
 
-         void Start()
+        void Start()
         {
             _weapon = transform.GetComponentInParent<KShooterWeapon>();
             _anim = GetComponent<Animator>();
             _bulletAnimLength = _anim.runtimeAnimatorController.animationClips[0].length;
         }
 
-         void Update()
+        void Update()
         {
             if (_anim == null) return;
 
@@ -33,7 +38,7 @@ namespace Scripts.Contents.Controllers.Player.Weapon
             {
                 int activeAmmo = _weapon.GetActiveAmmo();
 
-                if(activeAmmo >= _magCapacity)
+                if (activeAmmo >= _magCapacity)
                 {
                     _magProgress = 0;
                 }

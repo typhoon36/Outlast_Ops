@@ -8,7 +8,11 @@ using Random = UnityEngine.Random;
 
 namespace Scripts.Controller.Player
 {
-
+    /*
+    * File : PlayerMotor.cs
+    * Desc : 플레이어 이동 처리(CharacterController 기반).
+    *        걷기/달리기/앉기/점프를 처리하며, 스태미나와 소지 무게에 따른 이동 속도 보정을 반영한다.
+    */
     [RequireComponent(typeof(CharacterController))]
     public class PlayerMotor : MonoBehaviour
     {

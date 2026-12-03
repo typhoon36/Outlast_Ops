@@ -4,14 +4,12 @@ using UnityEngine.UI;
 using Scripts.Contents;
 
 /*
- * File: UI_NicknameField.cs
- * Desc : 실시간 닉네임 검증 필드
- * 
- * [Memo]
- *  - UI_CustomScene의 외형 선택 패널 하위에 배치
- *  - onValueChanged마다 INicknameValidator로 검증 -> 배경색/메시지/글자수 갱신
- *  - 검증 로직 자체는 여기서 들고 있지 않고 INicknameValidator에 위임
- *    (나중에 서버 검증으로 바꿀 때 이 파일은 한 줄만 수정하면 됨)
+ * File : UI_NicknameField.cs
+ * Desc : 실시간 닉네임 검증 필드.
+ *         - UI_CustomScene의 외형 선택 패널 하위에 배치한다.
+ *         - onValueChanged마다 INicknameValidator로 검증해 배경색/메시지/글자수를 갱신한다.
+ *         - 검증 로직 자체는 여기서 들고 있지 않고 INicknameValidator에 위임한다.
+ *           (나중에 서버 검증으로 바꿀 때 이 파일은 한 줄만 수정하면 된다.)
  */
 namespace Scripts.UI.SubItem
 {

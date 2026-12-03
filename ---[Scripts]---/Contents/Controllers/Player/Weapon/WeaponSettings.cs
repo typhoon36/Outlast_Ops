@@ -7,7 +7,12 @@ using KINEMATION.ProceduralRecoilAnimationSystem.Runtime;
 using UnityEngine;
 
 namespace Scripts.Contents.Controllers.Player.Weapon
-{
+{ 
+    /*
+     * File : WeaponSettings.cs
+     * Desc : 무기별 애니메이션/오프셋/스웨이 설정을 담는 ScriptableObject(WeaponSettings).
+     *        포함 타입: CurveAnimIntensity(애니메이션 곡선 강도 구조체)
+     */
     [Serializable]
     public struct CurveAnimIntensity
     {

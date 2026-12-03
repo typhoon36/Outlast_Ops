@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 using Scripts.Controller.Player;
 
 // 장비/아이템 딕셔너리/탄창/무게. 실제 로직은 InventoryService에 있고 여기선 위임만 한다.
@@ -139,6 +138,7 @@ public partial class GameManager
 
     #region ================ 탄창 / 무게 =========================================================
     public MagazineItemData FindReloadableMagazine(string weaponCaliber) => Inventory.FindReloadableMagazine(weaponCaliber);
+    public bool HasReloadableMagazine(string weaponCaliber) => Inventory.HasReloadableMagazine(weaponCaliber);
     public bool ReturnMagazineToInventory(MagazineItemData mag) => Inventory.ReturnMagazineToInventory(mag);
     public int LoadMagazine(MagazineItemData mag, string ammoCaliber, int amount) => Inventory.LoadMagazine(mag, ammoCaliber, amount);
 

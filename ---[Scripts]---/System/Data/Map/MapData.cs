@@ -1,8 +1,9 @@
 using UnityEngine;
 
-/// <summary>
-/// 맵 선택 화면에서 사용하는 맵 마스터 데이터입니다.
-/// </summary>
+/*
+ * File : MapData.cs
+ * Desc : 맵 선택 화면에서 사용하는 맵 마스터 데이터.
+ */
 public sealed class MapData
 {
     /// <summary>

@@ -3,10 +3,12 @@ using Scripts.Utils;
 
 namespace Scripts.Contents.Controllers.Player.Weapon
 {
-    // 버그 수정: 기존엔 _activeAmmo/tacWeaponSettings.ammoCapacity(구식 API)만 갱신하고
-    // base Fire()가 요구하는 chamberedRound/loadedMagazine은 절대 채워지지 않아 발사 자체가 불가능했음.
-    // -> 산탄총 튜브 탄창을 "탈부착 안 되는 내장 MagazineItemData"로 모델링해서
-    //    base 클래스의 잼/내구도/소음/챔버링 파이프라인을 그대로 재사용하도록 수정.
+    /*
+    * File : ShotgunController.cs
+    * Desc : 산탄총 컨트롤러.
+    *        튜브 탄창을 '탈착 불가 내장 탄창(MagazineItemData)'으로 모델링해
+    *        WeaponController의 잼/내구도/소음/챔버링 파이프라인을 그대로 사용한다.
+    */
     [AddComponentMenu("FPS/Cotents/Shotgun")]
     public class ShotgunController : WeaponController
     {

@@ -1,8 +1,14 @@
 using System.Collections;
 using System.Collections.Generic;
-using Scripts.UI.SubItem;
 using UnityEngine;
 
+/*
+ * File : ExtractionPoint.cs
+ * Desc : 탈출구.
+ *        진입 조건(열쇠, 루블, 배낭, 진영, 퀘스트, 최소 레이드 시간, 개방 확률)을 검사하고,
+ *        조건을 만족한 채 extractTime 동안 머물면 탈출을 완료한다.
+ *        활성 목록(Active)은 UI의 탈출구 목록이 사용한다.
+ */
 public class ExtractionPoint : MonoBehaviour
 {
     [Header("Extract Settings")]

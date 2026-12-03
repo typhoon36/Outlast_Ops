@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using UnityEngine;
 
 /*
@@ -16,6 +14,40 @@ public class WeaponItemData : EquipmentData, IRepairable
     // 무기 구매/스폰 시 기본으로 장착되는 탄창의 MagazineItemData.id.
     // -1이면 탄창 없이 지급(기존 동작과 동일, 회귀 없음).
     public int defaultMagId = -1;
+
+    // ── 리볼버 실린더(탈착 탄창 없음) 상태: 스태시에서 드래그&드롭으로 장전하고 세이브에 남긴다 ──
+    public int cylinderAmmoId = -1;
+    public int cylinderAmmoCount = 0;
+    public int cylinderCapacity = 6;
+
+    // 탄창 없이 지급되는 권총 = 리볼버 (R08). CSV 빈 칸이 0으로 파싱돼도 걸리도록 id<=0 도 허용.
+    public bool IsRevolver => weaponType == Define.WeaponType.Pistol && defaultMagId <= 0;
+    public bool IsCylinderFull => cylinderAmmoCount >= cylinderCapacity;
+    public bool CanLoadCylinder(AmmoItemData ammo)
+        => ammo != null && ammo.caliber == caliber && (cylinderAmmoCount == 0 || cylinderAmmoId == ammo.id);
+
+    // ── 탈착 탄창 상태: 스태시/인벤토리에서 드래그&드롭으로 꽂고 빼며, 세이브에 남긴다 ──
+    // JsonUtility는 null 클래스 필드를 빈 객체로 저장/복원하므로, capacity > 0 인 것만 "실제 탄창"으로 본다.
+    public MagazineItemData attachedMag;
+    public int chamberedAmmoId = -1;   // 약실에 들어 있는 탄(AmmoItemData.id), 없으면 -1
+
+    public MagazineItemData AttachedMag => (attachedMag != null && attachedMag.capacity > 0) ? attachedMag : null;
+    public void SetAttachedMag(MagazineItemData mag) => attachedMag = mag;
+
+    // 산탄총(내장 튜브)과 리볼버(내장 실린더)는 탈착 탄창을 쓰지 않는다.
+    public bool SupportsMagazine => weaponType != Define.WeaponType.Shotgun && !IsRevolver;
+    public bool CanAttachMag(MagazineItemData mag)
+        => mag != null && SupportsMagazine && mag.caliber == caliber && mag.IsCompatibleWith(id);
+
+    public int LoadCylinder(AmmoItemData ammo, int amount)
+    {
+        if (!IsRevolver || !CanLoadCylinder(ammo) || amount <= 0) return 0;
+        int loaded = Mathf.Min(cylinderCapacity - cylinderAmmoCount, amount);
+        if (loaded <= 0) return 0;
+        cylinderAmmoId = ammo.id;
+        cylinderAmmoCount += loaded;
+        return loaded;
+    }
 
 
     public float baseErgonomics = 0f;
@@ -71,6 +103,11 @@ public class WeaponItemData : EquipmentData, IRepairable
         weapon.weaponType = this.weaponType;
         weapon.caliber = this.caliber;
         weapon.defaultMagId = this.defaultMagId;
+        weapon.cylinderAmmoId = this.cylinderAmmoId;
+        weapon.cylinderAmmoCount = this.cylinderAmmoCount;
+        weapon.cylinderCapacity = this.cylinderCapacity;
+        weapon.attachedMag = this.AttachedMag != null ? this.AttachedMag.ItemClone() as MagazineItemData : null;
+        weapon.chamberedAmmoId = this.chamberedAmmoId;
         weapon.durability = this.durability;
         weapon.maxDurability = this.maxDurability;
         weapon.baseErgonomics = this.baseErgonomics;

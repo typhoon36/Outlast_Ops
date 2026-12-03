@@ -2,7 +2,11 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-/*Effect 관련 스크립트의 부모.*/
+/*
+ * File : Effect.cs
+ * Desc : Effect 관련 스크립트의 부모.
+ * ParticleSystem을 가져와 활성화될 때 재생하고, 비활성화될 때 정지한다.
+ */
 
 namespace Scripts.Contents.Effects
 {

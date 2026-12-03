@@ -5,7 +5,11 @@ using UnityEngine;
 
 namespace Scripts.Controller.Player
 {
-
+    /*
+     * File : PlayerLook.cs
+     * Desc : 카메라 시점 처리.
+     *        마우스 시선(UpdateLook), 기울이기(UpdateLean), 자유 시점(UpdateFreeLook), 조준 FOV(SetAimFov)를 담당한다.
+     */
     public class PlayerLook : MonoBehaviour
     {
         [Header("Camera")]

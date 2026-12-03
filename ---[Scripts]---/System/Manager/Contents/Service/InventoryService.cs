@@ -155,6 +155,7 @@ public class InventoryService
 
     public int LoadMagazine(MagazineItemData mag, string ammoCaliber, int amount) => _ammo.LoadMagazine(mag, ammoCaliber, amount);
     public MagazineItemData FindReloadableMagazine(string weaponCaliber) => _ammo.FindReloadableMagazine(weaponCaliber);
+    public bool HasReloadableMagazine(string weaponCaliber) => _ammo.HasReloadableMagazine(weaponCaliber);
     public bool ReturnMagazineToInventory(MagazineItemData mag) => _ammo.ReturnMagazineToInventory(mag);
     public AmmoItemData ConsumeAmmo(string caliber, int amount) => _ammo.ConsumeAmmo(caliber, amount);
 

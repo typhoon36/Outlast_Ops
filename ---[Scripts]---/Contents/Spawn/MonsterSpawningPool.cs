@@ -6,7 +6,6 @@ using UnityEngine.AI;
  * File :   MonsterSpawningPool.cs
  * Desc :   몬스터 생성
  */
-
 public class MonsterSpawningPool : MonoBehaviour
 {
     public GameObject _spawnMonsterNumber;
@@ -17,9 +16,6 @@ public class MonsterSpawningPool : MonoBehaviour
 
     [SerializeField] float _spawnDelayMin = 0.2f;
     [SerializeField] float _spawnDelayMax = 1.0f;
-
-    [SerializeField] float _hordeDelayMin = 0.05f;
-    [SerializeField] float _hordeDelayMax = 0.6f;
 
     [SerializeField] int _monsterCount = 0;      // 현재 몬스터 수
 
@@ -32,28 +28,6 @@ public class MonsterSpawningPool : MonoBehaviour
 
     // 몬스터가 죽은 뒤 이 시간(초)이 지나야 슬롯이 비워져 다시 스폰된다. 0이면 즉시 리필.
     [SerializeField] float _refillDelaySec = 0f;
-
-    // 몬스터 수 증가/감소.
-    public void AddMonsterCount(Transform parent, int value)
-    {
-        // 스포너 부모 체크
-        if (transform != parent) return;
-
-        // 감소(사망)는 리필 지연 후 반영한다.
-        if (value < 0 && _refillDelaySec > 0f)
-        {
-            StartCoroutine(CoDelayedCountChange(value, _refillDelaySec));
-            return;
-        }
-
-        this._monsterCount += value;
-    }
-
-    IEnumerator CoDelayedCountChange(int value, float delaySec)
-    {
-        yield return new WaitForSeconds(delaySec);
-        this._monsterCount += value;
-    }
 
     // 최대 몬스터 지정
     public void SetKeepMonsterCount(int count) => this._keepMonsterCount = count;
@@ -77,17 +51,28 @@ public class MonsterSpawningPool : MonoBehaviour
         if (Managers.Game.IsNull() == false) Managers.Game.OnSpawnEvent -= AddMonsterCount;
     }
 
-    // 호드: 유지 수(_keepMonsterCount)와 별개로 count마리를 짧은 간격으로 추가 스폰.
-    // 호출 예: pool.SpawnHorde(20);  (경보기/이벤트/타이머 등에서)
-    public void SpawnHorde(int count)
+    /// 몬스터 수 증가/감소.
+    public void AddMonsterCount(Transform parent, int value)
     {
-        for (int i = 0; i < count; i++)
+        // 스포너 부모 체크
+        if (transform != parent) return;
+
+        // 감소(사망)는 리필 지연 후 반영한다.
+        if (value < 0 && _refillDelaySec > 0f)
         {
-            StartCoroutine(ReserveSpawn(_hordeDelayMin, _hordeDelayMax));
+            StartCoroutine(CoDelayedCountChange(value, _refillDelaySec));
+            return;
         }
+
+        this._monsterCount += value;
+    }
+    IEnumerator CoDelayedCountChange(int value, float delaySec)
+    {
+        yield return new WaitForSeconds(delaySec);
+        this._monsterCount += value;
     }
 
-    // 몬스터 스폰 설정
+    /// 몬스터 스폰 설정
     IEnumerator ReserveSpawn(float delayMin, float delayMax)
     {
         _oldCount++;
@@ -160,7 +145,9 @@ public class MonsterSpawningPool : MonoBehaviour
         StartCoroutine(nameof(DensityRampCoroutine), new Vector4(startCount, endCount, durationSec, stepIntervalSec));
     }
 
-    // 몬스터 수를 단계적으로 증가
+    /// <summary>
+    /// 몬스터 수를 단계적으로 증가
+    /// </summary>
     IEnumerator DensityRampCoroutine(Vector4 args)
     {
         int startCount = (int)args.x;

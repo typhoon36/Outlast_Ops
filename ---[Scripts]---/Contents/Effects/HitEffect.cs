@@ -231,7 +231,9 @@ namespace Scripts.Contents.Effects
             return false;
         }
 
-        // force가 true면 남은 파티클을 즉시 지운다. 풀링(Poolable)이 붙어 있으면 풀에 반납하고, 아니면 파괴한다.
+        ///<summary>
+        /// force가 true면 남은 파티클을 즉시 지운다. 풀링(Poolable)이 붙어 있으면 풀에 반납하고, 아니면 파괴한다.
+        /// </summary>  
         void Finish(bool force)
         {
             if (_isFinishing == true) return;
@@ -297,7 +299,9 @@ namespace Scripts.Contents.Effects
             }
         }
 
-        // 생성된 이름은 "프리팹이름(Clone)"이므로 접미사를 떼어 같은 프리팹끼리 묶는다.
+        ///<summary>
+        /// 생성된 이름은 "프리팹이름(Clone)"이므로 접미사를 떼어 같은 프리팹끼리 묶는다.
+        /// </summary>
         string GetKey()
         {
             string objectName = name;

@@ -1,7 +1,12 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-
+/*
+ * File : PlayerInputHandler.cs
+ * Desc : 플레이어 입력 상태 보관소(New Input System).
+ *        이동/시선/점프/사격/조준 등의 입력 값을 프로퍼티로 노출한다.
+ *        시작 시 KeyBindingService에 InputActionAsset을 넘겨 키 리바인드를 가능하게 한다.
+ */
 public class PlayerInputHandler : MonoBehaviour
 {
     [Header("Rebinding")]

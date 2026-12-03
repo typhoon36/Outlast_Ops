@@ -4,6 +4,11 @@ using UnityEngine;
 
 namespace Scripts.Contents.Effects
 {
+    /*
+    * File : EffectData.cs
+    * Desc : 풀링되는 이펙트 오브젝트.
+    *        id로 구분하며, 재생 후 disableDelayTime만큼 기다렸다가 원래 부모 위치로 돌려놓고 비활성화한다.
+    */
     public class EffectData : Effect
     {
         public int id;

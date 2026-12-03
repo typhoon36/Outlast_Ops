@@ -8,7 +8,12 @@ using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Animations;
 
-
+/*
+ * File : PlayerJob.cs
+ * Desc : 플레이어 FPS 팔 애니메이션 잡(IAnimationJob).
+ *        무기 설정, 조준점, 이동/시선 입력으로 손 IK 변환을 계산한다.
+ *        포함 타입: TwoBoneIkChain(팔 2본 IK 계산용 구조체), PlayerJob
+ */
 public struct TwoBoneIkChain
 {
     public TransformStreamHandle rootHandle;

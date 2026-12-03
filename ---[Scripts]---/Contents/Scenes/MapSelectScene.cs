@@ -5,6 +5,12 @@ using UnityEngine;
 
 namespace Scripts.Contents.Scenes
 {
+    /*
+     * File : MapSelectScene.cs
+     * Desc : 맵 선택 씬 진입점(BaseScene).
+     *        SceneType을 MapSelect로 지정하고 맵 선택 UI를 만든다.
+     *        에디터에서 이 씬을 직접 Play하면 데이터가 없을 수 있으므로, 캐시/시트에서 먼저 로드한 뒤 UI를 만든다.
+     */
     public class MapSelectScene : BaseScene
     {
         [SerializeField] Transform[] characterPos; // [0]=PMC, [1]=SCAV

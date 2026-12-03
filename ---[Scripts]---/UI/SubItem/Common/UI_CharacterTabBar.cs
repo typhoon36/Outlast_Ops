@@ -25,6 +25,38 @@ namespace Scripts.UI.SubItem
         /// <summary>상단 150px 고정 레이아웃이 적용됐는지(루트 CanvasScaler가 3840x2160일 때만 true).</summary>
         public bool TopLayoutApplied { get; private set; }
 
+        public override bool Init()
+        {
+            if (base.Init() == false) return false;
+
+            BindButton(typeof(Buttons));
+
+            _tabButtons = new Button[]
+            {
+                GetButton((int)Buttons.InfoTab),
+                GetButton((int)Buttons.EquipTab),
+                GetButton((int)Buttons.HealthTab),
+                GetButton((int)Buttons.SkillTab),
+                GetButton((int)Buttons.QuestTab),
+            };
+
+
+            for (int i = 0; i < _tabButtons.Length; i++)
+            {
+                if (_tabButtons[i] == null) continue;
+                int index = i;
+                _tabButtons[i].onClick.AddListener(() => CharacterHubRouter.OpenTab((Buttons)index));
+            }
+
+            // 가장 위에 열린 창부터 하나씩 닫는다. 스태시 기본 화면(인벤토리)은 닫지 않는다.
+            GetButton((int)Buttons.ExitButton)?.onClick.AddListener(() =>
+            {
+                Managers.UI.CloseTopPopupUI();
+            });
+
+            // 생성 직후엔 아무 탭도 열지 않는다 
+            return true;
+        }
         public static UI_CharacterTabBar Create(Transform parent)
         {
             UI_CharacterTabBar bar = Managers.UI.MakeSubItem<UI_CharacterTabBar>(parent);
@@ -55,39 +87,6 @@ namespace Scripts.UI.SubItem
             rt.anchoredPosition = Vector2.zero;
             rt.sizeDelta = new Vector2(0f, BarHeight);
             rt.SetAsLastSibling();
-        }
-
-        public override bool Init()
-        {
-            if (base.Init() == false) return false;
-
-            BindButton(typeof(Buttons));
-
-            _tabButtons = new Button[]
-            {
-                GetButton((int)Buttons.InfoTab),
-                GetButton((int)Buttons.EquipTab),
-                GetButton((int)Buttons.HealthTab),
-                GetButton((int)Buttons.SkillTab),
-                GetButton((int)Buttons.QuestTab),
-            };
-
-
-            for (int i = 0; i < _tabButtons.Length; i++)
-            {
-                if (_tabButtons[i] == null) continue;
-                int index = i;
-                _tabButtons[i].onClick.AddListener(() => CharacterHubRouter.OpenTab((Buttons)index));
-            }
-
-            // 타르코프 방식: 가장 위에 열린 창부터 하나씩 닫는다. 스태시 기본 화면(인벤토리)은 닫지 않는다.
-            GetButton((int)Buttons.ExitButton)?.onClick.AddListener(() =>
-            {
-                Managers.UI.CloseTopPopupUI();
-            });
-
-            // 생성 직후엔 아무 탭도 열지 않는다 
-            return true;
         }
     }
 }

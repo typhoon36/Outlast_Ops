@@ -2,10 +2,13 @@ using UnityEngine;
 
 namespace Scripts.Contents
 {
-    // PlaceItem(아이템 배치) 타입 퀘스트용 월드 오브젝트.
-    // 레벨에 배치해두고, requiredItemId를 해당 QuestData.targetId와 동일하게 지정.
-    // 플레이어가 상호작용하면 인벤토리(스태시 포함 전체)에서 아이템 1개를 소모하고
-    // QuestManager.NotifyItemPlaced()로 진행도를 올린다.
+    /*
+      * File : QuestPlaceItemSpot.cs
+      * Desc : PlaceItem(아이템 배치) 타입 퀘스트용 월드 오브젝트.
+      *        레벨에 배치해두고 requiredItemId를 해당 QuestData.targetId와 동일하게 지정한다.
+      *        플레이어가 상호작용하면 인벤토리(스태시 포함 전체)에서 아이템 1개를 소모하고
+      *        QuestManager.NotifyItemPlaced()로 진행도를 올린다.
+      */
     public class QuestPlaceItemSpot : MonoBehaviour, IInteractable
     {
         [SerializeField] int requiredItemId;

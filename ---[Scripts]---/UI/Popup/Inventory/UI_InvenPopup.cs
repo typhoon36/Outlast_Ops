@@ -175,12 +175,10 @@ public class UI_InvenPopup : UI_Popup
     /// 스태시 그리드를 Managers.Game.InvenItem 기준으로 다시 채운다.
     /// 상점에서 구매/판매한 결과가 팝업이 닫혀 있던 동안 이 그리드에 반영되지 않기 때문에 필요하다.
     /// </summary>
-    public void ReloadStashFromData()
+    public void RefreshStashItem(ItemData item)
     {
-        if (_playerStashGrid.IsNull() || _inventoryPersistence == null) return;
-
-        _playerStashGrid.ClearAll();
-        _inventoryPersistence.RestoreStash();
+        if (item == null || _playerStashGrid.IsNull()) return;
+        _playerStashGrid.FindGridItem(item)?.RefreshUI();
     }
 
     void OnDestroy()
@@ -681,18 +679,26 @@ public class UI_InvenPopup : UI_Popup
     /// </summary>
     public bool TryUnequipToCarried(ItemData item, UI_ArmorSlot armorSlot, UI_WeaponSlot weaponSlot)
     {
-        bool isStashScene = Managers.Scene.CurrentScene != null
-            && Managers.Scene.CurrentScene.SceneType == Define.Scene.Stash;
-        bool stored = isStashScene
-            ? _playerStashGrid != null && _playerStashGrid.TryAdd(item)
-            : InventoryGridTransfer.TryAddToFirstAvailable(item, _pocketGrid, _rigGrid, _backpackGrid);
-
-        if (!stored) return false;
+        if (!TryStoreToCarried(item)) return false;
 
         if (armorSlot != null) armorSlot.ClearSlot();
         else if (weaponSlot != null) weaponSlot.ClearSlot();
 
         return true;
+    }
+
+    /// <summary>
+    /// 아이템을 현재 씬에 맞는 보관 그리드에 넣는다. (스태시 씬: 스태시, 인게임: 주머니 -> 조끼 -> 배낭)
+    /// 장착 해제와 무기에서 분리한 탄창 보관에 함께 쓴다.
+    /// </summary>
+    public bool TryStoreToCarried(ItemData item)
+    {
+        bool isStashScene = Managers.Scene.CurrentScene != null
+            && Managers.Scene.CurrentScene.SceneType == Define.Scene.Stash;
+
+        return isStashScene
+            ? _playerStashGrid != null && _playerStashGrid.TryAdd(item)
+            : InventoryGridTransfer.TryAddToFirstAvailable(item, _pocketGrid, _rigGrid, _backpackGrid);
     }
 
     void TryUseItem(UseItemData useItem, UI_GridContainer sourceContainer)

@@ -3,7 +3,11 @@ using System;
 using UnityEngine;
 
 namespace Scripts.Contents.Controllers.Player.Weapon
-{
+{ 
+    /*
+     * File : WeaponWay.cs
+     * Desc : 무기 스웨이(흔들림)용 스프링 설정 구조체(Weaponway)와 이동/조준 프리셋.
+     */
     [Serializable]
     public struct Weaponway
     {

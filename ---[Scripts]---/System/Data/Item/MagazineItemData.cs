@@ -2,6 +2,11 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
+/*
+ * File : MagazineItemData.cs
+ * Desc : 탄창 아이템 데이터.
+ *        구경, 용량, 장전된 탄약, 호환 무기 목록을 가지며 탄약 장전(LoadAmmo)을 처리한다.
+ */
 [Serializable]
 public class MagazineItemData : ItemData
 {

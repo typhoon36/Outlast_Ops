@@ -1,7 +1,12 @@
 using UnityEngine;
 using UnityEngine.AI;
 
-
+/*
+ * File : MonsterPatrolState.cs
+ * Desc : 몬스터 배회(Patrol) 상태.
+ *        스폰 지점 주변의 무작위 지점으로 천천히 걷다가(Moving) 도착하면 두리번거린다(Looking).
+ *        추적 때보다 느린 속도(PatrolSpeedRatio)로 움직인다.
+ */
 public sealed class MonsterPatrolState : IMonsterState
 {
     readonly MonsterContext _context;

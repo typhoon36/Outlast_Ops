@@ -4,7 +4,9 @@ using Scripts.UI.Scene;
 namespace Scripts.Contents.Scenes
 {
     /*
-     * 타이틀에서 호출될 클래스
+     * File : TitleScene.cs
+     * Desc : 타이틀 씬 진입점(BaseScene).
+     *        SceneType을 Title로 지정하고 타이틀 UI를 만든다.
      */
     public class TitleScene : BaseScene
     {

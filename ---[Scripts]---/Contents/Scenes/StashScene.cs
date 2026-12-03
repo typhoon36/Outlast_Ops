@@ -4,6 +4,12 @@ using Scripts.UI.Scene;
 
 namespace Scripts.Contents.Scenes
 {
+    /*
+    * File : StashScene.cs
+    * Desc : 스태시(보관함) 씬 진입점(BaseScene).
+    *        SceneType을 Stash로 지정하고 스태시 UI를 만든다.
+    *        에디터에서 이 씬을 직접 Play하면 데이터가 없을 수 있으므로, 캐시/시트에서 먼저 로드한 뒤 UI를 만든다.
+    */
     public class StashScene : BaseScene
     {
         protected override void Init()

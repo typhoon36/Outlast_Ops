@@ -2,7 +2,12 @@ using KINEMATION.ProceduralRecoilAnimationSystem.Runtime;
 
 namespace Scripts.Contents.Controllers.Player.Weapon.FireStrategies
 {
-  
+    /* 
+     * File : FireModeStrategy.cs
+     * Desc : 발사 모드 전략(Strategy 패턴).
+     * 단발/점사/연사별로 연속 발사 여부를 판단하는 IFireModeStrategy 구현체들과,
+     * FireMode 값으로 전략을 골라주는 FireModeStrategyFactory를 모아둔다.
+     */
     public interface IFireModeStrategy
     {
         /// <summary>

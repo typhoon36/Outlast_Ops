@@ -1,5 +1,10 @@
 using UnityEngine;
 
+/*
+ * File : PlayerFactionVisual.cs
+ * Desc : 진영(PMC/스캐브)에 따라 플레이어 모델의 머티리얼 슬롯을 교체한다.
+ *        Apply(isScav)로 호출하며, sharedMaterials를 통째로 재할당해 인스턴스 복제를 피한다.
+ */
 public class PlayerFactionVisual : MonoBehaviour
 {
     [System.Serializable]

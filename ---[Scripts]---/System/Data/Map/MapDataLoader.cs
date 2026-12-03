@@ -2,9 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// 맵 마스터 데이터를 파싱하고 보관합니다.
-/// </summary>
+/*
+ * File : MapDataLoader.cs
+ * Desc : 맵 마스터 데이터를 파싱하고 보관한다.
+ */
 public sealed class MapDataLoader
 {
     const string DefaultDayStartTime = "06:00:00";

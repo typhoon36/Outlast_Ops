@@ -1,6 +1,10 @@
 using System;
 using UnityEngine;
 
+/*
+ * File : KeyItemData.cs
+ * Desc : 열쇠 아이템 데이터. 열 수 있는 문 ID(targetDoorId)와 남은 사용 횟수를 가진다.
+ */
 [Serializable]
 public class KeyItemData : ItemData
 {

@@ -33,6 +33,16 @@ public class UI_GridItem : MonoBehaviour,
     Vector2 _iconPadding;
     bool _iconPaddingCaptured;
 
+    // 드래그 시작 시점의 회전 상태 (맞교환/복귀 계산용)
+    public bool OriginRotated => _origRotated;
+    public bool IsSearched => _isSearched;
+
+    /// <summary>드래그 중 R키로 돌렸더라도, 그리드에 기록된 점유 칸 기준(원래 회전)으로 되돌린다. 제거 직전에 호출.</summary>
+    public void RestoreRotationForRemoval()
+    {
+        if (UI_GridContainer.DraggingItem == this) SetRotated(_origRotated);
+    }
+
     public void SetRotated(bool rotated)
     {
         IsRotated = rotated;
@@ -82,6 +92,10 @@ public class UI_GridItem : MonoBehaviour,
     public Vector2 DragTopLeftScreen { get; private set; }
     Transform _originalParent;
     int _originalSiblingIndex;
+    // 원위치 복귀용 스냅샷 (앵커/피벗/크기/위치/회전). 부모만 되돌리면 드롭한 화면 위치에 그대로 남는다.
+    Vector2 _origAnchorMin, _origAnchorMax, _origPivot, _origAnchoredPos, _origSize;
+    bool _origRotated;
+    CanvasGroup _dragGroup;   // 드래그 중 레이캐스트 차단 해제용 (자기 자신이 드롭 대상을 가로채는 것 방지)
 
     UI_GridContainer _hoverContainer;
     Component _dropTargetHit;
@@ -152,6 +166,13 @@ public class UI_GridItem : MonoBehaviour,
                 _countText.text = $"{magItem.currentAmmoCount}/{magItem.capacity}";
                 _countText.enabled = true;
             }
+            else if (Item is WeaponItemData weaponItem && weaponItem.AttachedMag != null)
+            {
+                // 탄창이 꽂힌 무기: 잔탄/용량 표시
+                _countText.text = $"{weaponItem.AttachedMag.currentAmmoCount}/{weaponItem.AttachedMag.capacity}";
+                _countText.enabled = true;
+            }
+
             else _countText.enabled = false;
         }
 
@@ -169,6 +190,12 @@ public class UI_GridItem : MonoBehaviour,
 
         _originalParent = transform.parent;
         _originalSiblingIndex = transform.GetSiblingIndex();
+        _origAnchorMin = _rt.anchorMin; _origAnchorMax = _rt.anchorMax; _origPivot = _rt.pivot;
+        _origAnchoredPos = _rt.anchoredPosition; _origSize = _rt.sizeDelta; _origRotated = IsRotated;
+
+        // 드래그 중인 아이템이 커서 아래에서 레이캐스트를 먹으면 그리드 OnDrop/슬롯 판정이 전부 막힌다.
+        if (_dragGroup == null && !TryGetComponent(out _dragGroup)) _dragGroup = gameObject.AddComponent<CanvasGroup>();
+        _dragGroup.blocksRaycasts = false;
 
         // 잡은 지점이 아이템 좌상단에서 얼마나 떨어져 있는지 기억 (스크린 px)
         Camera cam = GetEventCamera();
@@ -213,7 +240,9 @@ public class UI_GridItem : MonoBehaviour,
         {
             Vector2Int cell = _hoverContainer.WorldToCell(DragTopLeftScreen, EffectiveWidth, EffectiveHeight);
             bool ok = _hoverContainer.CanPlace(EffectiveWidth, EffectiveHeight,
-                                               cell.x, cell.y, this, Item);
+                                               cell.x, cell.y, this, Item)
+                      || _hoverContainer.CanSwap(this, cell); // 맞교환 가능해도 초록으로 표시
+
             _hoverContainer.ShowHighlight(cell.x, cell.y,
                                           EffectiveWidth, EffectiveHeight, ok);
         }
@@ -221,24 +250,51 @@ public class UI_GridItem : MonoBehaviour,
 
     public void OnEndDrag(PointerEventData e)
     {
+        if (_dragGroup != null) _dragGroup.blocksRaycasts = true;
+
         _hoverContainer?.ClearHighlight();
         _hoverContainer = null;
 
+        // OnDrop(그리드 배치)이 성공했으면 DraggingItem이 null이고 이 오브젝트는 이미 제거됨.
+        if (UI_GridContainer.DraggingItem != this)
+        {
+            _dropTargetHit = null;
+            return;
+        }
+
+        // 슬롯/탄창/스택 병합 등 IGridDropTarget 처리
         if (_dropTargetHit is IGridDropTarget quick && quick.CanAccept(Item))
         {
-            quick.OnGridItemDropped(this); // 그리드에서 안 뺌, 참조만 등록
+            quick.OnGridItemDropped(this);
+
+            // 대상이 이 아이템을 그리드에서 제거했다면(장착/병합 완료) 복귀할 필요 없음
+            if (Container == null || !Container._placed.ContainsKey(this))
+            {
+                _dropTargetHit = null;
+                UI_GridContainer.DraggingItem = null;
+                return;
+            }
         }
-
-        _dropTargetHit = null;
-
-        if (UI_GridContainer.DraggingItem == this)
+        else if (_fullMessage != null)
         {
-            // 그리드 밖 등 유효하지 않은 곳에 드롭 -> 원위치 복귀. 회전도 취소.
-            SetRotated(false);
-            transform.SetParent(_originalParent, true);
-            transform.SetSiblingIndex(_originalSiblingIndex);
-            UI_GridContainer.DraggingItem = null;
+            Managers.UI.MakeSubItem<UI_Guide>().SetInfo(_fullMessage, Color.yellow);
         }
+        _dropTargetHit = null;
+        _fullMessage = null;
+
+        // 유효하지 않은 곳/가득 찬 대상 -> 원래 칸으로 복귀. 회전도 원래대로.
+        RestoreToOrigin();
+        UI_GridContainer.DraggingItem = null;
+    }
+
+    void RestoreToOrigin()
+    {
+        transform.SetParent(_originalParent, false);
+        transform.SetSiblingIndex(_originalSiblingIndex);
+        _rt.anchorMin = _origAnchorMin; _rt.anchorMax = _origAnchorMax; _rt.pivot = _origPivot;
+        SetRotated(_origRotated);
+        _rt.sizeDelta = _origSize;
+        _rt.anchoredPosition = _origAnchoredPos;
     }
 
     // 이 캔버스를 그리는 카메라 (Overlay 캔버스면 null)
@@ -346,6 +402,13 @@ public class UI_GridItem : MonoBehaviour,
             if (!_isSearched)
             {
                 StartSearch();
+                return;
+            }
+
+            // Ctrl+좌클릭: 무기에 꽂힌 탄창 분리
+            if (Input.GetKey(KeyCode.LeftControl) && Item is WeaponItemData magWeapon && magWeapon.SupportsMagazine)
+            {
+                WeaponMagazineService.TryDetach(magWeapon, Container, this);
                 return;
             }
 
@@ -700,14 +763,27 @@ public class UI_GridItem : MonoBehaviour,
 
 
     // 반환 타입은 Component 하나로 통일 (UI_GridContainer[] 아님, 배열 아님)
+    string _fullMessage;
+
     Component GetDropTargetUnderPointer(PointerEventData e)
     {
+        _fullMessage = null;
         var results = new System.Collections.Generic.List<RaycastResult>();
         EventSystem.current.RaycastAll(e, results);
         foreach (var r in results)
         {
+            if (r.gameObject == gameObject || r.gameObject.transform.IsChildOf(transform)) continue;
             var quick = r.gameObject.GetComponentInParent<IGridDropTarget>();
             if (quick != null && quick.CanAccept(Item)) return quick as Component;
+
+            // 같은 구경의 탄창/리볼버가 이미 가득 찬 경우: 드롭 시 안내 문구를 띄우기 위해 기억
+            if (quick is UI_GridItem target && Item is AmmoItemData ammoItem)
+            {
+                if (target.Item is MagazineItemData m && m.caliber == ammoItem.caliber && m.IsFull)
+                    _fullMessage = "탄창이 가득 찼습니다.";
+                else if (target.Item is WeaponItemData w && w.IsRevolver && w.caliber == ammoItem.caliber && w.IsCylinderFull)
+                    _fullMessage = "실린더가 가득 찼습니다.";
+            }
 
             var cont = r.gameObject.GetComponentInParent<UI_GridContainer>();
             if (cont != null) return cont;
@@ -732,6 +808,14 @@ public class UI_GridItem : MonoBehaviour,
         if (Item is MagazineItemData mag && item is AmmoItemData ammo)
             return ammo.caliber == mag.caliber && !mag.IsFull;
 
+        // 리볼버(탈착 탄창 없음) 위에 탄약 드롭 -> 실린더 장전
+        if (Item is WeaponItemData rv && rv.IsRevolver && item is AmmoItemData rAmmo)
+            return rAmmo.caliber == rv.caliber && !rv.IsCylinderFull && rv.CanLoadCylinder(rAmmo);
+
+        // 탄창을 무기(그리드 위) 위에 드롭 -> 탄창 장착 (이미 꽂힌 탄창이 있으면 교체)
+        if (Item is WeaponItemData wpn && item is MagazineItemData dropMag)
+            return wpn.CanAttachMag(dropMag);
+
         // 스택형 아이템(itemMaxCount > 1)끼리 같은 id면 병합 가능. 자기 자신 제외.
         if (item != Item && Item.id == item.id && Item.itemMaxCount > 1 && Item.itemCount < Item.itemMaxCount
             && CanStackTogether(Item, item))
@@ -741,7 +825,7 @@ public class UI_GridItem : MonoBehaviour,
     }
 
     // 용량이 서로 다른 소모품(반쯤 쓴 MFAK 등)을 합치면 남은 용량 정보가 사라지므로 병합을 막는다.
-    static bool CanStackTogether(ItemData a, ItemData b)
+    public static bool CanStackTogether(ItemData a, ItemData b)
     {
         if (a is UseItemData ua && b is UseItemData ub)
             return ua.maxUseValue <= 1 || ua.currentValue == ub.currentValue;
@@ -763,6 +847,25 @@ public class UI_GridItem : MonoBehaviour,
                 droppedGridItem.Container.RemoveItem(droppedGridItem); // 탄약 스택 완전히 소모되면 제거
             else
                 droppedGridItem.RefreshUI(); // 남은 탄약 개수만 갱신
+            return;
+        }
+        if (Item is WeaponItemData targetWeapon && droppedGridItem.Item is MagazineItemData)
+        {
+            WeaponMagazineService.TryAttach(targetWeapon, droppedGridItem, this);
+            return;
+        }
+
+
+        if (Item is WeaponItemData revolver && droppedGridItem.Item is AmmoItemData rammo && revolver.IsRevolver)
+        {
+            int loaded = revolver.LoadCylinder(rammo, rammo.itemCount);
+            if (loaded <= 0) return;
+
+            rammo.itemCount -= loaded;
+            if (rammo.itemCount <= 0)
+                droppedGridItem.Container.RemoveItem(droppedGridItem);
+            else
+                droppedGridItem.RefreshUI();
             return;
         }
 

@@ -74,9 +74,9 @@ namespace Scripts.Contents.Controllers.Monster
             UI_GridContainer.OnItemRemovedGlobal -= HandleItemRemovedFromAnyGrid;
         }
 
+        void OnDestroy() { s_activeCorpses.Remove(this); }
 
         void HandleItemRemovedFromAnyGrid(ItemData item) => _lootItems?.Remove(item);
-
 
         void EnsureCollider()
         {
@@ -309,8 +309,6 @@ namespace Scripts.Contents.Controllers.Monster
                 }
             }
         }
-
-        void OnDestroy() { s_activeCorpses.Remove(this); }
 
         // 헤드샷이면 "헤드샷 (무기, 거리)", 아니면 "사살 (무기, 부위, 거리)".
         string BuildKillStatusText(DamageInfo info, string weaponName)

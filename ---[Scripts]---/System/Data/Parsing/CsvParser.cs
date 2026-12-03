@@ -1,10 +1,11 @@
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 
-/// <summary>
-/// CSV 문자열을 행과 컬럼 단위로 분리하는 유틸리티입니다.
-/// 따옴표로 감싼 컬럼 내부의 쉼표와 줄바꿈을 보존합니다.
-/// </summary>
+/*
+ * File : CsvParser.cs
+ * Desc : CSV 문자열을 행과 컬럼 단위로 분리하는 유틸리티.
+ *        따옴표로 감싼 컬럼 내부의 쉼표와 줄바꿈을 보존한다.
+ */
 public static class CsvParser
 {
     static readonly Regex CsvSplitRegex =

@@ -2,9 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// 아이템 관련 마스터 데이터를 파싱하고 보관합니다.
-/// </summary>
+/*
+ * File : ItemDataLoader.cs
+ * Desc : 아이템 관련 마스터 데이터(사용/무기/방어구/탄약/탄창/열쇠/잡템)를 파싱하고 보관한다.
+ */
 public sealed class ItemDataLoader
 {
     /// <summary>

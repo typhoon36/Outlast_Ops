@@ -77,6 +77,20 @@ public class InventoryAmmoService
         return best;
     }
 
+    /// <summary>
+    /// 재장전에 쓸 수 있는 탄창이 있는지만 확인한다. (FindReloadableMagazine과 달리 그리드에서 꺼내지 않는다)
+    /// </summary>
+    public bool HasReloadableMagazine(string weaponCaliber)
+    {
+        foreach (UI_GridContainer container in UI_GridContainer.PlayerCarriedContainers)
+        {
+            if (container.FindItemByPrdicate(i => i is MagazineItemData m && m.caliber == weaponCaliber && !m.IsEmpty) != null)
+                return true;
+        }
+
+        return false;
+    }
+
     /// <summary>분리한 탄창을 첫 번째로 자리가 나는 그리드(First-Fit)에 되돌린다.</summary>
     /// <returns>배치에 성공하면 true</returns>
     public bool ReturnMagazineToInventory(MagazineItemData mag)

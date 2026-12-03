@@ -2,10 +2,12 @@ using UnityEngine;
 
 namespace Scripts.Contents.Controllers.Player.Weapon
 {
-    // TSP TacticalMX68 이식판.
-    // 원본은 _activeAmmo/ammoCapacity(죽은 필드) 기반이라 그대로 못 씀 -> GetActiveAmmo()/GetMaxAmmo()로 교체.
-    // Fire()/Reload()는 base(WeaponController)의 잼·내구도·탄창 로직을 그대로 재사용하고,
-    // LMG 고유 연출(3단계 리로드 애니, 탄약 잔량 프로그레스바)만 오버라이드.
+    /*
+   * File : LmgController.cs
+   * Desc : 경기관총(LMG) 컨트롤러.
+   *        발사/재장전은 WeaponController의 잼·내구도·탄창 파이프라인을 재사용하고,
+   *        LMG 고유 연출(3단계 재장전 애니메이션, 탄약 잔량 진행바)만 덧붙인다.
+   */
     [AddComponentMenu("FPS/Cotents/LMG")]
     public class LmgController : WeaponController
     {

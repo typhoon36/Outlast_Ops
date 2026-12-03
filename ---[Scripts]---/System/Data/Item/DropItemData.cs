@@ -1,8 +1,9 @@
 using System;
 
-/// <summary>
-/// 드롭 테이블에 등록된 개별 아이템 데이터입니다.
-/// </summary>
+/*
+ * File : DropItemData.cs
+ * Desc : 드롭 테이블에 등록된 개별 아이템 데이터.
+ */
 [Serializable]
 public class DropItemData
 {

@@ -61,9 +61,26 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
     #endregion
 
     /// 권총집엔 권총만, 주무기1/2엔 권총이 아닌 무기만 장착 가능.
-    public bool CanAccept(ItemData item) => item is WeaponItemData weaponItem
-        && (role == SlotRole.Pistol ? weaponItem.weaponType == Define.WeaponType.Pistol
-        : weaponItem.weaponType != Define.WeaponType.Pistol);
+    /// 장착된 무기가 있으면: 호환 탄창 -> 탄창 장착, 호환 탄약 -> 리볼버 실린더 장전.
+    public bool CanAccept(ItemData incoming)
+    {
+        if (incoming is WeaponItemData weapon)
+        {
+            return role == SlotRole.Pistol
+                ? weapon.weaponType == Define.WeaponType.Pistol
+                : weapon.weaponType != Define.WeaponType.Pistol;
+        }
+
+        WeaponItemData equipped = item as WeaponItemData;
+        if (equipped == null || equipped.IsNull()) return false;
+
+        if (incoming is MagazineItemData mag) return equipped.CanAttachMag(mag);
+
+        if (incoming is AmmoItemData ammo)
+            return equipped.IsRevolver && !equipped.IsCylinderFull && equipped.CanLoadCylinder(ammo);
+
+        return false;
+    }
 
     public bool IsEmpty => item.IsNull();
 
@@ -123,16 +140,59 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
     #region 아이템 드래그 드롭 
     public void OnGridItemDropped(UI_GridItem gridItem)
     {
-        WeaponItemData incoming = gridItem.Item as WeaponItemData;
-        ItemData prevItem = item;
+        // 장착된 무기 위에 탄창/탄약을 드롭한 경우
+        if (gridItem.Item is MagazineItemData)
+        {
+            WeaponMagazineService.TryAttach(item as WeaponItemData, gridItem, null);
+            return;
+        }
 
+        if (gridItem.Item is AmmoItemData ammo)
+        {
+            LoadRevolverCylinder(ammo, gridItem);
+            return;
+        }
+
+        WeaponItemData incoming = gridItem.Item as WeaponItemData;
+        if (incoming == null) return;
+
+        ItemData prevItem = item;
         UI_GridContainer srcContainer = gridItem.Container;
 
-        AddItem(incoming);
+        if (srcContainer == null || !srcContainer._placed.TryGetValue(gridItem, out Vector2Int pos))
+            pos = Vector2Int.zero;
 
+        gridItem.RestoreRotationForRemoval();
+        bool rotated = gridItem.IsRotated;
+
+        // 먼저 칸을 비운 뒤 기존 무기를 그 자리(또는 빈 칸)에 돌려놓는다. 자리가 없으면 교체를 취소한다.
+        // (예전엔 TryAdd 실패를 무시해서 기존 무기가 사라질 수 있었다)
         srcContainer.RemoveItem(gridItem);
 
-        if (prevItem.IsNull() == false) srcContainer.TryAdd(prevItem);
+        if (prevItem.IsNull() == false
+            && !(srcContainer.AddItem(prevItem, pos.x, pos.y) || srcContainer.TryAdd(prevItem)))
+        {
+            srcContainer.AddItem(incoming, pos.x, pos.y, rotated); // 롤백
+            Managers.UI.MakeSubItem<UI_Guide>().SetInfo(Loc.Get("교체할 공간이 없습니다."), Color.red);
+            return;
+        }
+
+        AddItem(incoming);
+    }
+
+    // 장착된 리볼버 위로 탄약을 드롭 -> 실린더 장전. 남은 탄약은 원래 칸에 남는다.
+    // 레이드 중이면 RevolverController.Update가 데이터 변화를 감지해 실린더에 바로 반영한다.
+    void LoadRevolverCylinder(AmmoItemData ammo, UI_GridItem ammoGridItem)
+    {
+        WeaponItemData revolver = item as WeaponItemData;
+        if (revolver == null || !revolver.IsRevolver) return;
+
+        int loaded = revolver.LoadCylinder(ammo, ammo.itemCount);
+        if (loaded <= 0) return;
+
+        ammo.itemCount -= loaded;
+        if (ammo.itemCount <= 0) ammoGridItem.Container.RemoveItem(ammoGridItem);
+        else ammoGridItem.RefreshUI();
     }
 
     protected override void OnClickSlot(PointerEventData eventData)
@@ -151,6 +211,14 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
 
             return;
         }
+
+        // Ctrl + 좌클릭으로 꽂힌 탄창 분리
+        if (Input.GetKey(KeyCode.LeftControl) && eventData.button == PointerEventData.InputButton.Left)
+        {
+            WeaponMagazineService.TryDetach(item as WeaponItemData, null, null);
+            return;
+        }
+
 
         // Alt + 좌클릭으로 장착 해제
         if (Input.GetKey(KeyCode.LeftAlt) && eventData.button == PointerEventData.InputButton.Left)

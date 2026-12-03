@@ -36,15 +36,23 @@ public class UI_ArmorSlot : UI_ItemDragSlot, IGridDropTarget
         Vector2Int pos =
             srcContainer._placed.TryGetValue(gridItem, out var p) ? p : Vector2Int.zero;
 
+        gridItem.RestoreRotationForRemoval();
+        bool rotated = gridItem.IsRotated;
+
+        // 먼저 칸을 비우고 기존 방어구를 그 자리(또는 빈 칸)에 돌려놓는다. 자리가 없으면 교체를 취소한다.
+        // (예전엔 AddItem 실패를 무시해서 크기가 다른 조끼/배낭을 교체하면 기존 장비가 사라질 수 있었다)
+        srcContainer.RemoveItem(gridItem);
+
+        if (prevItem.IsNull() == false
+            && !(srcContainer.AddItem(prevItem, pos.x, pos.y) || srcContainer.TryAdd(prevItem)))
+        {
+            srcContainer.AddItem(incoming, pos.x, pos.y, rotated); // 롤백
+            Managers.UI.MakeSubItem<UI_Guide>().SetInfo(Loc.Get("교체할 공간이 없습니다."), Color.red);
+            return;
+        }
 
         AddItem(incoming);
-        srcContainer.RemoveItem(gridItem); // 먼저 점유 해제
-
-
-        if (prevItem.IsNull() == false)
-            srcContainer.AddItem(prevItem, pos.x, pos.y);
     }
-
 
     /// <summary>
     /// 방어구 교체

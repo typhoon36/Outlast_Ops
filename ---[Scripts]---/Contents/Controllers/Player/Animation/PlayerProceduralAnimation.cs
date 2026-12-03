@@ -12,6 +12,12 @@ using UnityEngine.Playables;
 
 namespace Scripts.Contents.Controllers.Player.Animation
 {
+    /*
+     * File : PlayerProceduralAnimation.cs
+     * Desc : 플레이어 절차적 애니메이션 구성 요소.
+     *        스켈레톤 본 참조 구조체(SpineBone, SpineBoneAtom 등)와, 조준/IK/척추 각도 분배를
+     *        PlayerJob에 반영하는 PlayerProceduralAnimation을 포함한다.
+     */
     [Serializable]
     public struct SpineBone
     {

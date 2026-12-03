@@ -6,7 +6,11 @@ using UnityEngine.Animations;
 using UnityEngine.Experimental.Animations;
 using UnityEngine.Playables;
 
-
+/*
+ * File : WeaponBone.cs
+ * Desc : 무기 본(ik_hand_gun)을 손 IK 본에 맞추는 애니메이션 잡(WeaponBoneJob)과,
+ *        이를 애니메이션 그래프에 연결하는 WeaponBone 컴포넌트.
+ */
 public struct WeaponBoneJob : IAnimationJob
 {
     public TransformStreamHandle _weaponBoneHandle;

@@ -3,9 +3,12 @@ using UnityEngine;
 
 namespace Scripts.Contents.Controllers.Player.Weapon
 {
-    // 버그 수정: 기존 _activeAmmo/ammoCapacity 참조는 절대 갱신되지 않는 값이라
-    // base Fire()의 chamberedRound 체크를 못 넘어 발사 불가 상태였음.
-    // -> 실린더를 "탈부착 불가 내장 MagazineItemData"로 모델링, base 파이프라인 재사용.
+    /*
+     * File : RevolverController.cs
+     * Desc : 리볼버 컨트롤러.
+     * 실린더를 '탈착 불가 내장 탄창(MagazineItemData)'으로 모델링해
+     * WeaponController의 발사 파이프라인을 그대로 사용한다.
+     */
     [AddComponentMenu("FPS/Cotents/Revolver")]
     public class RevolverController : WeaponController
     {
@@ -14,6 +17,10 @@ namespace Scripts.Contents.Controllers.Player.Weapon
 
         protected int[] _reloadHashes;
         protected MagazineItemData cylinder; // 탈부착 불가 실린더(내장 탄창)
+
+        // 마지막으로 무기 데이터와 맞춘 값. 다르면 인벤토리 UI(드래그&드롭 장전)가 데이터를 바꾼 것이다.
+        int _syncedCount = -1;
+        int _syncedAmmoId = -1;
 
         public void RevolverSoundPlay(string soundName)
         {
@@ -31,15 +38,21 @@ namespace Scripts.Contents.Controllers.Player.Weapon
                 _reloadHashes[i] = Animator.StringToHash($"Reload_0{i + 1}");
             }
 
-            WeaponItemData weaponData = Managers.Game.CurrentWeapon;
+            WeaponItemData weaponData = ResolveWeaponData(); // 리볼버는 권총 슬롯이라 CurrentWeapon(주무기)을 보면 안 된다
+
             if (weaponData == null || weaponData.IsNull()) return;
+
+            weaponData.cylinderCapacity = tacWeaponSettings.ammoCapacity; // 예: 6발 실린더
 
             cylinder = new MagazineItemData
             {
                 caliber = weaponData.caliber,
-                capacity = tacWeaponSettings.ammoCapacity, // 예: 6발 실린더
+                capacity = weaponData.cylinderCapacity,
+                loadedAmmoId = weaponData.cylinderAmmoCount > 0 ? weaponData.cylinderAmmoId : -1,
+                currentAmmoCount = weaponData.cylinderAmmoCount, // 스태시에서 드래그&드롭으로 장전한 탄 복원
             };
-            AttachMagazine(cylinder); // 비어있으므로 이 시점엔 챔버링 안 됨 - 정상
+            AttachMagazine(cylinder); // 잔탄이 있으면 장착 즉시 1발 챔버링
+            WriteBackToData(weaponData);
         }
 
         public override void Reload()
@@ -66,6 +79,50 @@ namespace Scripts.Contents.Controllers.Player.Weapon
 
             ChamberNextRound();
             _isJammed = false;
+        }
+
+        // 실린더 잔탄을 무기 데이터와 양방향으로 맞춘다.
+        //  - 데이터가 외부(스태시/인벤토리 드래그&드롭 장전)에서 바뀌었으면 실린더에 반영
+        //  - 아니면 사격으로 줄어든 잔탄을 데이터에 저장 (레이드 종료/씬 전환 후에도 유지)
+
+        void Update()
+        {
+            WeaponItemData weaponData = ResolveWeaponData();
+            if (cylinder == null || weaponData == null || weaponData.IsNull()) return;
+
+            if (weaponData.cylinderAmmoCount != _syncedCount || weaponData.cylinderAmmoId != _syncedAmmoId)
+                ApplyDataToCylinder(weaponData);
+
+            WriteBackToData(weaponData);
+        }
+
+        void ApplyDataToCylinder(WeaponItemData weaponData)
+        {
+            int total = Mathf.Clamp(weaponData.cylinderAmmoCount, 0, weaponData.cylinderCapacity);
+            cylinder.loadedAmmoId = total > 0 ? weaponData.cylinderAmmoId : -1;
+
+            if (chamberedRound == null && total > 0)
+            {
+                chamberedRound = Managers.Data.CallItem(weaponData.cylinderAmmoId) as AmmoItemData;
+                total -= chamberedRound != null ? 1 : 0;
+            }
+            else if (chamberedRound != null)
+            {
+                total -= 1;
+            }
+
+            cylinder.currentAmmoCount = Mathf.Max(0, total);
+        }
+
+        void WriteBackToData(WeaponItemData weaponData)
+        {
+            int count = cylinder.currentAmmoCount + (chamberedRound != null ? 1 : 0);
+            weaponData.cylinderAmmoCount = Mathf.Min(count, weaponData.cylinderCapacity);
+            weaponData.cylinderAmmoId = weaponData.cylinderAmmoCount <= 0 ? -1
+                : (cylinder.loadedAmmoId > 0 ? cylinder.loadedAmmoId : chamberedRound != null ? chamberedRound.id : -1);
+
+            _syncedCount = weaponData.cylinderAmmoCount;
+            _syncedAmmoId = weaponData.cylinderAmmoId;
         }
     }
 }

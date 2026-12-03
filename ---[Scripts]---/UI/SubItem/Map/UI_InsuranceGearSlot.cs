@@ -1,5 +1,7 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace Scripts.UI.SubItem
 {
@@ -39,6 +41,22 @@ namespace Scripts.UI.SubItem
             _nameText = FindOptionalText(NameTextName);
             _subText = FindOptionalText(SubTextName);
         }
+
+        // ── 스크롤 전달 ────────────────────────────────────────────────────────────
+        // UI_Slot.SetEventHandler()가 모든 슬롯에 UI_EventHandler(IBeginDrag/IDrag/IEndDrag 구현)를 붙인다.
+        // 드래그 이벤트는 가장 가까운 핸들러 하나만 받으므로, 슬롯 위에서 시작한 드래그는 부모 ScrollRect에
+        // 닿지 않아 EquipPreviewScrollView가 스크롤되지 않았다. 읽기 전용 슬롯이라 드래그는 부모 ScrollRect로 넘긴다.
+        ScrollRect _parentScroll;
+
+        ScrollRect GetParentScroll()
+        {
+            if (_parentScroll == null) _parentScroll = GetComponentInParent<ScrollRect>();
+            return _parentScroll;
+        }
+
+        protected override void OnBeginDragSlot(PointerEventData eventData) => GetParentScroll()?.OnBeginDrag(eventData);
+        protected override void OnDragSlot(PointerEventData eventData) => GetParentScroll()?.OnDrag(eventData);
+        protected override void OnEndDragSlot(PointerEventData eventData) => GetParentScroll()?.OnEndDrag(eventData);
 
         // 없어도 되는 텍스트. 못 찾으면 에러 로그 없이 null을 돌려준다.
         TextMeshProUGUI FindOptionalText(string childName)

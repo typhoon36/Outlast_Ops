@@ -10,7 +10,12 @@ using Random = UnityEngine.Random;
 
 namespace Scripts.Contents.Controllers.Player.Weapon
 {
-
+    /*
+     * File : WeaponController.cs
+     * Desc : 모든 무기의 공통 로직(KShooterWeapon 확장).
+     * 발사, 재장전, 탄창 탈착, 챔버링, 잼, 내구도 마모, 히트스캔, 소음기를 담당한다.
+     * 포함 타입: BoneVisibility(무기 본 숨김 설정 구조체), WeaponController
+     */
     [Serializable]
     public struct BoneVisibility
     {
@@ -194,6 +199,8 @@ namespace Scripts.Contents.Controllers.Player.Weapon
             _burstsLeft = tacWeaponSettings.burstRounds - 1;
 
             _audioSource = owner.GetComponentInChildren<AudioSource>();
+
+            RestoreMagazineFromData(); // 스태시/인벤토리에서 꽂아 둔 탄창과 약실 탄 복원
 
             ProcessAnimationClips();
             if (_idlePose == null || !tacWeaponSettings._isOneHanded) return;
@@ -530,24 +537,71 @@ namespace Scripts.Contents.Controllers.Player.Weapon
         // 탄창에서 1발 꺼내 약실에 채운다 (급탄)
         protected void ChamberNextRound()
         {
-            if (chamberedRound != null) return;
-            if (loadedMagazine == null || loadedMagazine.IsEmpty) return;
-
-            if (loadedMagazine.TryEjectRound(out int ammoId))
+            if (chamberedRound == null && loadedMagazine != null && !loadedMagazine.IsEmpty
+                           && loadedMagazine.TryEjectRound(out int ammoId))
             {
                 chamberedRound = Managers.Data.CallItem(ammoId) as AmmoItemData;
             }
+            SyncChamberToData(); // 약실 상태는 매 급탄/발사 후 무기 데이터에 기록 (조기 return 경로 포함)
+        }
+
+        // 이 컨트롤러가 담당하는 무기 아이템 데이터. WeaponItemId로 주무기/보조무기/권총 슬롯에서 찾는다.
+        // (예전엔 항상 CurrentWeapon을 써서, 권총·보조무기 컨트롤러가 엉뚱한 무기 데이터를 읽었다.)
+        protected WeaponItemData ResolveWeaponData()
+        {
+            WeaponItemData[] equipped =
+            {
+                Managers.Game.CurrentWeapon, Managers.Game.SecondaryWeapon, Managers.Game.PistolWeapon,
+            };
+
+            foreach (WeaponItemData w in equipped)
+            {
+                if (w != null && !w.IsNull() && w.id == _weaponItemId) return w;
+            }
+
+            // WeaponItemId를 프리팹에 안 채운 경우에만 기존 동작(CurrentWeapon)으로 되돌린다.
+            return _weaponItemId <= 0 ? Managers.Game.CurrentWeapon : null;
+        }
+
+        void SyncChamberToData()
+        {
+            WeaponItemData data = ResolveWeaponData();
+            if (data == null || data.IsNull() || !data.SupportsMagazine) return;
+            data.chamberedAmmoId = chamberedRound != null ? chamberedRound.id : -1;
+        }
+
+        // 시작 시: 데이터에 저장된 탄창을 "같은 객체"로 물려받는다 -> 사격으로 줄어든 잔탄이 곧바로 데이터에 남는다.
+        void RestoreMagazineFromData()
+        {
+            WeaponItemData data = ResolveWeaponData();
+            if (data == null || data.IsNull() || !data.SupportsMagazine) return;
+
+            loadedMagazine = data.AttachedMag;
+            chamberedRound = data.chamberedAmmoId > 0
+                ? Managers.Data.CallItem(data.chamberedAmmoId) as AmmoItemData
+                : null;
+        }
+
+        // 레이드 중 인벤토리 UI에서 탄창을 꽂거나 뺐을 때 호출 - 실제 총에 즉시 반영한다.
+        public void RefreshMagazineFromData()
+        {
+            WeaponItemData data = ResolveWeaponData();
+            if (data == null || data.IsNull() || !data.SupportsMagazine) return;
+
+            loadedMagazine = data.AttachedMag;
+            ChamberNextRound(); // 약실이 비어 있으면 새 탄창에서 1발 급탄, 아니면 상태만 기록
         }
 
         // 탄창 장착 - 구경 불일치 또는 무기별 화이트리스트 불일치면 거부
         public bool AttachMagazine(MagazineItemData mag)
         {
-            WeaponItemData weaponData = Managers.Game.CurrentWeapon;
+            WeaponItemData weaponData = ResolveWeaponData();
             if (weaponData.IsNull() || mag == null) return false;
             if (mag.caliber != weaponData.caliber) return false; // 구경 불일치
             if (!mag.IsCompatibleWith(weaponData.id)) return false; // CompatibleWeaponIds 화이트리스트 불일치(비어있으면 항상 통과)
 
             loadedMagazine = mag;
+            if (weaponData.SupportsMagazine) weaponData.SetAttachedMag(mag);
             ChamberNextRound(); // 약실이 비어있었다면 장착 즉시 1발 급탄
             return true;
         }
@@ -557,6 +611,10 @@ namespace Scripts.Contents.Controllers.Player.Weapon
         {
             var mag = loadedMagazine;
             loadedMagazine = null;
+
+            WeaponItemData weaponData = ResolveWeaponData();
+            if (weaponData != null && !weaponData.IsNull() && weaponData.SupportsMagazine) weaponData.SetAttachedMag(null);
+
             return mag;
         }
 
@@ -607,7 +665,7 @@ namespace Scripts.Contents.Controllers.Player.Weapon
 
         public virtual void ReloadWeapon()
         {
-            WeaponItemData weaponData = Managers.Game.CurrentWeapon;
+            WeaponItemData weaponData = ResolveWeaponData();
             if (weaponData.IsNull()) return;
 
             MagazineItemData newMag = Managers.Game.FindReloadableMagazine(weaponData.caliber);
@@ -621,7 +679,15 @@ namespace Scripts.Contents.Controllers.Player.Weapon
                 return;
             }
 
-            if (oldMag != null) Managers.Game.ReturnMagazineToInventory(oldMag);
+            if (oldMag != null && !Managers.Game.ReturnMagazineToInventory(oldMag))
+            {
+                // 빼낸 탄창을 넣을 자리가 없으면 탄창이 사라지므로, 교체를 되돌리고 새 탄창을 인벤토리에 돌려놓는다.
+                DetachMagazine();
+                AttachMagazine(oldMag);
+                Managers.Game.ReturnMagazineToInventory(newMag);
+                Managers.UI.MakeSubItem<UI_Guide>().SetInfo("탄창을 보관할 공간이 없습니다.", Color.red);
+                return;
+            }
 
             _isJammed = false; // 방어적 해제 (Reload()를 안 거치고 이 메서드만 직접 호출되는 경로 대비)
         }
