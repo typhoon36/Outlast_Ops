@@ -204,4 +204,4 @@ Scripts
 ## 개발자
 
 - 이연준 · Unity 클라이언트 개발자
-- Portfolio: https://bit.ly/43JyCMU
+- Portfolio: https://bit.ly/3SBPYcn
