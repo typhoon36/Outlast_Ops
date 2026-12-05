@@ -23,6 +23,9 @@ namespace Scripts.Contents.Scenes
         // 인레이드(Game 씬)만 BGM을 끄고, 그 외 모든 씬(타이틀/커스텀/스태시/상인/상점/맵선택)은 BGM을 튼다.
         void ApplySceneBgm()
         {
+            // 이전 씬(레이드)에서 플레이어가 사망해 켜 둔 사망 연출(월드 소리 정지)을 새 씬에서 해제한다.
+            Managers.Sound.ResetDeathAudio();
+
             if (SceneType == Define.Scene.Game)
                 Managers.Sound.StopBgm();
             else

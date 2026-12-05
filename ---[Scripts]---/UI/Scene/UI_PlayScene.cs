@@ -124,6 +124,7 @@ namespace Scripts.UI.Scene
                 GetObject((int)Gameobjects.InteractMultiPanel).SetActive(false);
             }
 
+            EnsureExtractListLayout(GetObject((int)Gameobjects.ExtractListPanel));
             GetObject((int)Gameobjects.ExtractListPanel)?.SetActive(false);
             PlayerInputHandler.OnExtractListRequested += ToggleExtractList;
 
@@ -141,6 +142,12 @@ namespace Scripts.UI.Scene
 
             // 기능 팝업 생성
             _inventory = Managers.UI.ShowPopupUI<UI_InvenPopup>();
+
+            // 레이드 진입 시 인벤은 절대 열려 있으면 안 된다.
+            // Init()은 다음 프레임 Start에서야 돌며 스스로 닫히므로, 여기서 즉시 돌려 같은 프레임에 닫는다.
+            if (_inventory != null) _inventory.Init();
+            Managers.Game.isPopups[Define.Popup.Inventory] = false;
+
             _slotTip = Managers.UI.ShowPopupUI<UI_ItemTooltipPopup>();
             _itemDetail = Managers.UI.ShowPopupUI<UI_ItemDetailPopup>();
             _menu = Managers.UI.ShowPopupUI<UI_MenuPopup>();
@@ -485,7 +492,10 @@ namespace Scripts.UI.Scene
             {
                 bool hasTargetName = !string.IsNullOrEmpty(targetName);
                 targetNameText.gameObject.SetActive(hasTargetName);
-                if (hasTargetName) targetNameText.text = targetName;
+                if (hasTargetName == true) 
+                    targetNameText.text = targetName;
+                else
+                    targetNameText.text = string.Empty;
             }
         }
 
@@ -560,6 +570,21 @@ namespace Scripts.UI.Scene
             else ShowExtractList();
         }
 
+        // 탈출구 목록 패널엔 레이아웃이 없어 행(1000x300)이 한 자리에 겹쳐 그려졌다. 세로 배치 그룹을 붙인다.
+        static void EnsureExtractListLayout(GameObject panel)
+        {
+            if (panel == null || panel.GetComponent<LayoutGroup>() != null) return;
+
+            VerticalLayoutGroup layout = panel.AddComponent<VerticalLayoutGroup>();
+            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.spacing = 6f;
+            layout.padding = new RectOffset(12, 12, 12, 12);
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+        }
+
         void ShowExtractList()
         {
             GameObject panel = GetObject((int)Gameobjects.ExtractListPanel);
@@ -591,7 +616,14 @@ namespace Scripts.UI.Scene
             _extractSorted.Sort((a, b) => string.CompareOrdinal(a.extractName, b.extractName));
 
             while (_extractRows.Count < _extractSorted.Count)
-                _extractRows.Add(Managers.UI.MakeSubItem<UI_ExtractListRow>(panel.transform));
+            {
+                UI_ExtractListRow row = Managers.UI.MakeSubItem<UI_ExtractListRow>(panel.transform);
+                // 레이아웃 그룹이 높이를 0으로 만들지 않도록 행 높이를 지정한다.
+                LayoutElement le = row.gameObject.GetOrAddComponent<LayoutElement>();
+                le.minHeight = 80f;
+                le.preferredHeight = 80f;
+                _extractRows.Add(row);
+            }
 
             for (int i = 0; i < _extractRows.Count; i++)
             {

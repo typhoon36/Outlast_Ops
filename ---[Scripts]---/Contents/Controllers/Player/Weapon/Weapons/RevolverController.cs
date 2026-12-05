@@ -44,6 +44,10 @@ namespace Scripts.Contents.Controllers.Player.Weapon
 
             weaponData.cylinderCapacity = tacWeaponSettings.ammoCapacity; // 예: 6발 실린더
 
+            // TODO(디버그): 레이드 진입 시 실린더 데이터 확인용 임시 로그. 원인 확인 후 제거.
+            Debug.Log($"[Fire] Revolver Init {name} data#{weaponData.GetHashCode()} id={weaponData.id} " +
+                      $"cylinder={weaponData.cylinderAmmoCount}/{weaponData.cylinderCapacity} ammoId={weaponData.cylinderAmmoId}");
+
             cylinder = new MagazineItemData
             {
                 caliber = weaponData.caliber,

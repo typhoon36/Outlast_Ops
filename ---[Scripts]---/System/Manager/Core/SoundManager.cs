@@ -7,6 +7,13 @@ public class SoundManager
     Dictionary<string, AudioClip> _audioClips = new Dictionary<string, AudioClip>();
     float _bgmVolume = 1f; // 설정(음악 음량) 값. Init() 이전에 들어와도 보관했다가 재생 때 적용한다.
 
+    // 사망 연출 중인가. true인 동안은 월드 소리(효과음/3D 소리)를 새로 재생하지 않는다.
+    bool _isDeathAudio;
+
+    // 사망 BGM (Resources/Sounds/ 기준). 타르코프처럼 한 번만 재생하려면 false, 반복하려면 true.
+    const string DeathBgmPath = "BGM/BGM2";
+    const bool DeathBgmLoop = false;
+
 
     public void Init()
     {
@@ -31,10 +38,17 @@ public class SoundManager
         }
 
         _audioSources[(int)Define.Sound.Bgm].loop = true;
+
+        // 사망 연출(AudioListener.pause) 중에도 BGM과 UI 소리는 계속 들려야 한다.
+        // ignoreListenerPause는 코드로만 설정할 수 있고 직렬화되지 않아서 Init마다 설정한다.
+        _audioSources[(int)Define.Sound.Bgm].ignoreListenerPause = true;
+        _audioSources[(int)Define.Sound.UI].ignoreListenerPause = true;
     }
 
     public void Clear()
     {
+        ResetDeathAudio();
+
         foreach (AudioSource audioSource in _audioSources)
         {
             if (audioSource == null) continue;
@@ -53,6 +67,9 @@ public class SoundManager
     public void Play(AudioClip audioClip, Define.Sound type = Define.Sound.Effect, float pitch = 1.0f)
     {
         if (audioClip == null) return;
+
+        // 사망 연출 중에는 효과음을 내지 않는다. (UI/BGM 채널은 허용)
+        if (_isDeathAudio && type == Define.Sound.Effect) return;
 
         if (type == Define.Sound.Bgm)
         {
@@ -86,7 +103,7 @@ public class SoundManager
 
     // BGM 재생. 같은 곡이 이미 재생 중이면 다시 시작하지 않는다.
     // (@Sound는 DontDestroyOnLoad라서 씬이 바뀌어도 곡이 끊기지 않고 이어진다)
-    public void PlayBgm(string path)
+    public void PlayBgm(string path, bool loop = true)
     {
         AudioSource src = _audioSources[(int)Define.Sound.Bgm];
         if (src == null) return;
@@ -99,8 +116,37 @@ public class SoundManager
 
         src.Stop();
         src.clip = clip;
-        src.loop = true;
+        src.loop = loop;
         src.Play();
+    }
+
+    /// <summary>
+    /// 플레이어 사망 연출: 발소리/몬스터/총소리/피격음 같은 월드 소리를 모두 멈추고 사망 BGM만 재생한다.
+    /// AudioListener.pause는 재생 중인 모든 AudioSource를 멈추고, 그 뒤의 재생 요청도 멈춘 상태로 시작하게 한다.
+    /// BGM/UI 채널은 Init()에서 ignoreListenerPause를 켜 두었으므로 계속 재생된다.
+    /// 씬이 바뀌면 BaseScene이 ResetDeathAudio()로 되돌린다.
+    /// </summary>
+    public void PlayDeathBgm()
+    {
+        if (_isDeathAudio) return;
+        _isDeathAudio = true;
+
+        // 공용 Effect 채널(@Sound)은 씬이 바뀌어도 남으므로 재생 중이던 소리를 비운다.
+        AudioSource effect = _audioSources[(int)Define.Sound.Effect];
+        if (effect != null) effect.Stop();
+
+        AudioListener.pause = true;
+
+        PlayBgm(DeathBgmPath, DeathBgmLoop);
+    }
+
+    /// <summary>사망 연출을 해제한다. 새 씬이 시작될 때 호출한다. (사망 연출 중이 아니면 아무것도 하지 않음)</summary>
+    public void ResetDeathAudio()
+    {
+        if (_isDeathAudio == false) return;
+
+        _isDeathAudio = false;
+        AudioListener.pause = false;
     }
 
     public void StopBgm()
@@ -124,7 +170,7 @@ public class SoundManager
     // 3D 소스(몬스터 등)에서 재생. 소스의 pitch/3D 설정은 건드리지 않는다.
     public void PlayAt(AudioSource source, string path)
     {
-        if (source == null) return;
+        if (source == null || _isDeathAudio) return;
         AudioClip clip = GetOrAddAudioClip(path);
         if (clip == null) return;
 
@@ -135,6 +181,8 @@ public class SoundManager
     // 오브젝트가 사라지는 경우(폭발 등)를 위한 월드 좌표 재생
     public void PlayAtPoint(string path, Vector3 position, float volume = 1f)
     {
+        if (_isDeathAudio) return;
+
         AudioClip clip = GetOrAddAudioClip(path);
         if (clip == null) return;
 

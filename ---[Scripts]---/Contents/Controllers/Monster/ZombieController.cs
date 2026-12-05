@@ -75,6 +75,7 @@ namespace Scripts.Contents.Controllers.Monster
         void ApplyMeleeHit()
         {
             if (_health != null && _health.IsDead) return;
+            if (Managers.Game.IsPlayerDown) return;   // 휘두르는 중에 플레이어가 쓰러졌다면 헛스윙
             if (Memory == null || !Memory.HasTarget) return;
 
             Transform target = Memory.CurrentTarget;

@@ -15,7 +15,7 @@ public class PlayerHealth : MonoBehaviour, IDamageable
 
     public void TakeDamage(DamageInfo info)
     {
-        if (Managers.Game.IsDead) return;
+        if (Managers.Game.IsDead || Managers.Game.IsPlayerDown) return;
 
         LastHitTime = Time.time;
 

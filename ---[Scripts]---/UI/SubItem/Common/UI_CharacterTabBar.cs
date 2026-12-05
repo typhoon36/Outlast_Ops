@@ -49,14 +49,23 @@ namespace Scripts.UI.SubItem
             }
 
             // 가장 위에 열린 창부터 하나씩 닫는다. 스태시 기본 화면(인벤토리)은 닫지 않는다.
-            GetButton((int)Buttons.ExitButton)?.onClick.AddListener(() =>
-            {
-                Managers.UI.CloseTopPopupUI();
-            });
+            // 스태시에서는 닫을 창이 없으면 메인메뉴로 돌아간다. (이전에는 아무 일도 일어나지 않았음)
+            GetButton((int)Buttons.ExitButton)?.onClick.AddListener(OnClickExit);
 
             // 생성 직후엔 아무 탭도 열지 않는다 
             return true;
         }
+        void OnClickExit()
+        {
+            bool isStash = Managers.Scene.CurrentScene != null
+                && Managers.Scene.CurrentScene.SceneType == Define.Scene.Stash;
+
+            if (isStash)
+                Scripts.UI.Scene.UI_StashScene.HandleBack();
+            else
+                Managers.UI.CloseTopPopupUI();
+        }
+
         public static UI_CharacterTabBar Create(Transform parent)
         {
             UI_CharacterTabBar bar = Managers.UI.MakeSubItem<UI_CharacterTabBar>(parent);

@@ -507,6 +507,11 @@ namespace Scripts.Contents.Controllers.Player.Weapon
 
         public virtual void StartFiring()
         {
+            // TODO(디버그): 발사 불가 원인 확인용 임시 로그. 원인 확인 후 제거.
+            Debug.Log($"[Fire] StartFiring {name} jam={_isJammed} chamber={(chamberedRound != null)} " +
+                      $"mag={(loadedMagazine != null ? $"{loadedMagazine.currentAmmoCount}/{loadedMagazine.capacity} ammoId={loadedMagazine.loadedAmmoId}" : "null")} " +
+                      $"cooldown={Time.time - _lastShotTime:F2}/{60f / tacWeaponSettings.fireRate:F2}");
+
             if (_isJammed)
             {
                 Managers.UI.MakeSubItem<UI_Guide>().SetInfo("무기가 고장난 상태입니다. 재장전하세요.", Color.red);
@@ -541,6 +546,7 @@ namespace Scripts.Contents.Controllers.Player.Weapon
                            && loadedMagazine.TryEjectRound(out int ammoId))
             {
                 chamberedRound = Managers.Data.CallItem(ammoId) as AmmoItemData;
+                if (chamberedRound == null) Debug.LogWarning($"[Fire] 급탄 실패: ammoId={ammoId}가 AmmoItemData로 조회되지 않음"); // TODO(디버그)
             }
             SyncChamberToData(); // 약실 상태는 매 급탄/발사 후 무기 데이터에 기록 (조기 return 경로 포함)
         }
@@ -580,6 +586,10 @@ namespace Scripts.Contents.Controllers.Player.Weapon
             chamberedRound = data.chamberedAmmoId > 0
                 ? Managers.Data.CallItem(data.chamberedAmmoId) as AmmoItemData
                 : null;
+
+            // 스태시에서 막 장전한 탄창은 chamberedAmmoId가 -1이라 약실이 비어 있다.
+            // 탄창에 탄이 있는데 약실이 비면 카운터엔 탄이 보이지만 StartFiring이 막혀 발사가 안 되므로 급탄한다.
+            ChamberNextRound();
         }
 
         // 레이드 중 인벤토리 UI에서 탄창을 꽂거나 뺐을 때 호출 - 실제 총에 즉시 반영한다.

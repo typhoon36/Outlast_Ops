@@ -20,6 +20,7 @@ namespace Scripts.Contents.Controllers.Monster
         [SerializeField] int _blastPenetration = 40;
         [SerializeField] float _blastNoiseRadius = 40f;
         [SerializeField] GameObject _blastVfxPrefab;
+        [SerializeField, Min(0.5f)] float _blastVfxLifetime = 5f;   // 폭발 이펙트를 남겨 둘 시간(초). 지나면 파괴한다.
         [SerializeField] LayerMask _hitMask = ~0;
         [SerializeField] float _concussionMaxSec = 8f;  // 폭발 중심
         [SerializeField] float _concussionMinSec = 2f;  // 반경 끝
@@ -100,7 +101,11 @@ namespace Scripts.Contents.Controllers.Monster
             NoiseAlertSystem.Emit(transform.position, _blastNoiseRadius);
             Managers.Sound.PlayAtPoint("SFX/Zombie_Explosion", transform.position);
 
-            if (_blastVfxPrefab != null) Instantiate(_blastVfxPrefab, center, Quaternion.identity);
+            if (_blastVfxPrefab != null)
+            {
+                GameObject vfx = Instantiate(_blastVfxPrefab, center, Quaternion.identity);
+                Destroy(vfx, _blastVfxLifetime);   // 정리하지 않으면 폭발할 때마다 씬에 계속 쌓인다
+            }
 
             var done = new HashSet<Transform>();
             foreach (Collider coll in Physics.OverlapSphere(center, _blastRadius, _hitMask, QueryTriggerInteraction.Ignore))
@@ -121,7 +126,7 @@ namespace Scripts.Contents.Controllers.Monster
                 if (target is PlayerHealth)
                 {
                     Managers.Game.Health.ApplyConcussion(Mathf.Lerp(_concussionMinSec, _concussionMaxSec, k));
-                    
+
                     foreach (var (part, share) in BlastParts)
                     {
                         target.TakeDamage(MakeBlastDamage(Mathf.Max(1, Mathf.RoundToInt(total * share)), part, chest, dir, 0.15f));

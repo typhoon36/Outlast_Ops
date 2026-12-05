@@ -101,9 +101,7 @@ public class GameData
     public Dictionary<int, ItemData> PouchItem = new Dictionary<int, ItemData>();
 
     // 전술조끼(Rig/Vest) 내용물. PouchItem과 동일 패턴(런타임 전용, 씬 전환 간 유지 목적).
-    // [기존 한계 동일 적용] PouchUseItemData 등 분할 저장 리스트가 실제로는 어디서도
-    // 채워지지 않아(ToPouchItem/FromPouchItem 자체가 없음) 앱 재시작(JSON 재로드) 시 유실됨 -
-    // Rig/Pocket도 같은 제약을 그대로 물려받는다. 완전한 영속화는 별도 작업 필요.
+    // 저장은 InventoryPersistence가 타입별 리스트(Use/Weapon/Armor + ExtraItemSave)로 변환한다.
     [NonSerialized]
     public Dictionary<int, ItemData> RigItem = new Dictionary<int, ItemData>();
 
@@ -244,6 +242,15 @@ public class GameData
         new List<DataDictionary<int, ArmorItemData>>();
     #endregion
 
+    #region 탄약/탄창/열쇠/잡템 Save 용도 (저장소별 1개씩. 구버전 세이브엔 없어도 기본값 유지)
+    public ExtraItemSave InvenExtra = new ExtraItemSave();
+    public ExtraItemSave QuestStorageExtra = new ExtraItemSave();
+    public ExtraItemSave PouchExtra = new ExtraItemSave();
+    public ExtraItemSave RigExtra = new ExtraItemSave();
+    public ExtraItemSave PocketExtra = new ExtraItemSave();
+    public ExtraItemSave BackpackExtra = new ExtraItemSave();
+    #endregion
+
     // 현재 무기 (주무기 1)
     public WeaponItemData CurrentWeapon;
 
@@ -277,4 +284,17 @@ public class GameData
     // 스캐브로 PMC를 죽이거나 PMC로 스캐브(민간인)를 죽이면 하락, 스캐브런 추출 성공 시 소폭 회복.
     // ScavService의 로드아웃 품질/쿨다운 계산에 사용된다.
     public float FenceReputation = 0f;
+}
+
+/// <summary>
+/// 저장소 1개의 탄약/탄창/열쇠/잡템 직렬화 묶음.
+/// JsonUtility는 다형성을 못 쓰므로 구체 타입별 리스트로 나눠 담는다.
+/// </summary>
+[Serializable]
+public class ExtraItemSave
+{
+    public List<DataDictionary<int, AmmoItemData>> Ammo = new List<DataDictionary<int, AmmoItemData>>();
+    public List<DataDictionary<int, MagazineItemData>> Magazine = new List<DataDictionary<int, MagazineItemData>>();
+    public List<DataDictionary<int, KeyItemData>> Key = new List<DataDictionary<int, KeyItemData>>();
+    public List<DataDictionary<int, JunkItemData>> Junk = new List<DataDictionary<int, JunkItemData>>();
 }

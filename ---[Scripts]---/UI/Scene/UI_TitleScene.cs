@@ -34,14 +34,18 @@ namespace Scripts.UI.Scene
                 return true;
             }
 
-            SaveLoadResult result = Managers.Game.LoadGame();
-            if (result == SaveLoadResult.Corrupted || result == SaveLoadResult.IOError)
+            // 이미 로드했다면 재로드 금지: 스태시에서 바꾼 상태(실린더 탄 등)가 디스크 구버전으로 덮이는 것을 방지
+            if (Managers.Game.IsSaveLoaded == false)
             {
-                Managers.UI.MakeSubItem<UI_Guide>().SetInfo("저장 파일을 불러올 수 없습니다.", Color.red);
-            }
-            else if (result == SaveLoadResult.RestoredFromBackup)
-            {
-                Managers.UI.MakeSubItem<UI_Guide>().SetInfo("최근 저장이 손상되어 이전 백업을 불러왔습니다.", Color.yellow);
+                SaveLoadResult result = Managers.Game.LoadGame();
+                if (result == SaveLoadResult.Corrupted || result == SaveLoadResult.IOError)
+                {
+                    Managers.UI.MakeSubItem<UI_Guide>().SetInfo("저장 파일을 불러올 수 없습니다.", Color.red);
+                }
+                else if (result == SaveLoadResult.RestoredFromBackup)
+                {
+                    Managers.UI.MakeSubItem<UI_Guide>().SetInfo("최근 저장이 손상되어 이전 백업을 불러왔습니다.", Color.yellow);
+                }
             }
 
             BindObject(typeof(GameObjects));

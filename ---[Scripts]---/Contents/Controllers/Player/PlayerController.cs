@@ -287,8 +287,21 @@ namespace Scripts.Controller.Player
             && Managers.Game.isPopups.TryGetValue(Define.Popup.Menu, out bool menuOpen)
             && menuOpen;
 
+        bool _dbgFireHeld; // TODO(디버그): 발사 입력 진단용 임시 필드. 원인 확인 후 제거.
+
         void Update()
         {
+            // TODO(디버그): 클릭 시 발사 경로를 막는 조건 확인용 임시 로그. 원인 확인 후 제거.
+            if (_input != null && _input.FireHeld != _dbgFireHeld)
+            {
+                _dbgFireHeld = _input.FireHeld;
+                if (_dbgFireHeld)
+                    Debug.Log($"[Fire] 클릭 감지 unarmed={_isUnarmed} action={_hasActiveAction} quickDraw={_quickDrawPistol} " +
+                              $"cursorFree={Managers.Cursor.IsCursorFree} menu={InputBlockedByMenu} " +
+                              $"weapons={(_weapons != null ? _weapons.Count : -1)} active={_activeWeaponIndex} " +
+                              $"primary={(GetPrimaryWeapon() != null ? $"{GetPrimaryWeapon().name} isFiring={GetPrimaryWeapon().IsFiring}" : "null")}");
+            }
+
             // 메뉴가 열려 있어도 월드 시간은 계속 흐른다 (Time.timeScale로 멈추지 않음. 멀티플레이 대비).
             // 대신 플레이어의 조작 입력만 막는다. 인벤토리와 달리 메뉴는 이동/조준/사격/상호작용을 모두 막는다.
             bool menuOpen = InputBlockedByMenu;

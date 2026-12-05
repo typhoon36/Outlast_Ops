@@ -77,6 +77,26 @@ public partial class GameManager
         set { _gameData.hasReceivedStarterKit = value; }
     }
 
+    // 신규 게임 시작 시 스태시에 넣어 줄 아이템 목록 (아이템 ID, 개수).
+    // ID는 시트의 ID 그대로 쓴다. 예) 탄약 4001~4004, 탄창 6001~6007, 소모품 1001~1012, 잡템 8001~8013.
+    // 탄약처럼 스택 되는 아이템은 개수만큼 최대 스택 단위로 나눠서 들어간다.
+    // 아래 값은 예시이므로 원하는 아이템/개수로 바꿔서 쓴다.
+    static readonly (int itemId, int count)[] StarterStashItems =
+    {
+        (4001, 300),   // 9x19 탄약
+        (4003, 300),   // 5.56x45 탄약
+        (4002, 200),   // 7.62x51 탄약
+        (4004, 50),    // 12ga 탄약
+        (6004, 2),     // WK-11 Viper 탄창
+        (1001, 3),     // 군용 붕대
+        (1002, 2),     // 지혈대
+        (1004, 1),     // MFAK
+        (1005, 1),     // 모르핀 주사기
+        (1007, 2),     // 참치캔(소형)
+        (1012, 2),     // 수통(0.6l)
+    };
+
+
     public void GrantStarterKitIfNeeded()
     {
         NormalizeWeaponSlots();   // 기존 세이브에서 권총이 주무기 칸에 들어간 경우 보정
@@ -91,9 +111,41 @@ public partial class GameManager
         CurrentArmor[Define.ArmorType.Backpack] = Managers.Data.CallItem(3026) as ArmorItemData;        // 소형 배낭
         CurrentArmor[Define.ArmorType.SecureContainer] = Managers.Data.CallItem(3029) as ArmorItemData; // 보안 컨테이너(a형)
 
+        GrantStarterStashItems();   // 스태시에 들어갈 탄약/소모품 등
+
         HasReceivedStarterKit = true;
         SaveGame();
     }
+    void GrantStarterStashItems()
+    {
+        foreach (var (itemId, count) in StarterStashItems)
+        {
+            GrantToStash(itemId, count);
+        }
+    }
+
+    /// <summary>
+    /// UI 그리드를 거치지 않고 스태시 데이터(InvenItem)에 아이템을 count개 넣는다.
+    /// 스택형(itemMaxCount > 1)은 최대 스택 단위로 나눠 만들고, 그 외는 1개씩 따로 만든다.
+    /// (상점 구매 지급 UI_ShopPopup.GrantPurchaseItems와 같은 규칙)
+    /// </summary>
+    void GrantToStash(int itemId, int count)
+    {
+        int remaining = count;
+
+        while (remaining > 0)
+        {
+            ItemData item = Managers.Data.CallItem(itemId);   // 시트에 없는 ID면 null (경고 로그가 남는다)
+            if (item == null) return;
+
+            int stack = item.itemMaxCount > 1 ? Mathf.Min(item.itemMaxCount, remaining) : 1;
+            item.itemCount = stack;
+
+            AddInvenItem(item);
+            remaining -= stack;
+        }
+    }
+
 
     /// <summary>
     /// 권총이 주무기1/2 칸에, 비권총이 권총칸에 들어가 있으면 올바른 칸으로 옮긴다.
@@ -119,6 +171,7 @@ public partial class GameManager
     GameObject _player;
 
     bool _isSaveLoaded = false; // 세이브를 불러왔는지 (true면 StartData 적용 생략)
+    public bool IsSaveLoaded => _isSaveLoaded; // 세이브를 이미 메모리에 올렸는지 (Title 재로드 방지용)
 
     public Vector3 defaultSpawn;
 

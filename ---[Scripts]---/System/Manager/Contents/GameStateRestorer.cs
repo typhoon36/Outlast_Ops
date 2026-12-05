@@ -72,6 +72,9 @@ public static class GameStateRestorer
         inventory.FromBackpackItem<UseItemData>(data.BackpackUseItemData, data);
         inventory.FromBackpackItem<ArmorItemData>(data.BackpackArmorItemData, data);
         inventory.FromBackpackItem<WeaponItemData>(data.BackpackWeaponItemData, data);
+
+        // 탄약/탄창/열쇠/잡템 (구버전 세이브는 빈 리스트라 그대로 통과)
+        inventory.FromExtraItems(data);
     }
 
     /// <summary>

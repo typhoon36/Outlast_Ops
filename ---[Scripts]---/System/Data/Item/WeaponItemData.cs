@@ -62,6 +62,7 @@ public class WeaponItemData : EquipmentData, IRepairable
         if (loaded <= 0) return 0;
         cylinderAmmoId = ammo.id;
         cylinderAmmoCount += loaded;
+        Debug.Log($"[Fire] LoadCylinder data#{GetHashCode()} id={id} +{loaded} -> {cylinderAmmoCount}/{cylinderCapacity} ammoId={cylinderAmmoId}"); // TODO(디버그)
         return loaded;
     }
 

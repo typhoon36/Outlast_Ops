@@ -530,7 +530,7 @@ public class StatsService
         return total;
     }
 
-    // 타르코프처럼: 지정 통화로 지불을 시도하되, 그 통화가 모자라면 스태시의 다른 통화를 자동환전해서 충당한다.
+    // 지정 통화로 지불을 시도하되, 그 통화가 모자라면 스태시의 다른 통화를 자동환전해서 충당한다.
     // 실제로 통화별 잔액을 차감하고 true를 반환. 총 자산이 부족하면 아무것도 차감하지 않고 false.
     public bool TrySpend(Define.Currency preferredCurrency, int amount)
     {

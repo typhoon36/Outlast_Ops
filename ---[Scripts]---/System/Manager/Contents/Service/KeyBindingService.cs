@@ -24,6 +24,17 @@ public class KeyBindingService
     // 리바인드 진행 중인 오퍼레이션 (취소/정리용)
     InputActionRebindingExtensions.RebindingOperation _activeRebind;
 
+    // 리바인드가 마지막으로 끝난(완료/취소) 프레임
+    int _lastRebindEndFrame = -1;
+
+    /// <summary>
+    /// 리바인드가 진행 중이거나, 이번 프레임에 방금 끝났는가.
+    /// 리바인드 취소 키가 ESC라서 "뒤로가기(ESC)"와 같은 프레임에 겹치는 것을 막는 용도.
+    /// (Input System은 기본 설정에서 Update 직전에 이벤트를 처리하므로, 취소 콜백이 Update보다 먼저 실행된다.)
+    /// </summary>
+    public bool IsRebindActiveOrJustEnded => _activeRebind != null || _lastRebindEndFrame == Time.frameCount;
+
+
     public void Init(InputActionAsset actionAsset)
     {
         _actionAsset = actionAsset;
@@ -83,6 +94,7 @@ public class KeyBindingService
             {
                 op.Dispose();
                 _activeRebind = null;
+                _lastRebindEndFrame = Time.frameCount;
                 action.Enable();
                 onComplete?.Invoke();
             })
@@ -90,6 +102,7 @@ public class KeyBindingService
             {
                 op.Dispose();
                 _activeRebind = null;
+                _lastRebindEndFrame = Time.frameCount;
                 action.Enable();
                 onCancel?.Invoke();
             }).Start();

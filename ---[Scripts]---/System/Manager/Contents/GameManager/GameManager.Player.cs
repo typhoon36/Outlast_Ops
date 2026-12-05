@@ -34,6 +34,22 @@ public partial class GameManager
     public int TotalHp => Health.TotalHp;
     public int TotalMaxHp => Health.TotalMaxHp;
     public bool IsDead => Health.IsDead; // 사망조건
+
+    // 플레이어가 쓰러진 상태인가. 체력 사망(IsDead)뿐 아니라 레이드 시간초과(MIA)도 포함한다.
+    // 몬스터 AI/피격/사운드가 "사망 후 연출" 중인지 판단하는 데 쓴다. 플레이어 오브젝트가 사라지면 false.
+    PlayerController _downCheckController;
+
+    public bool IsPlayerDown
+    {
+        get
+        {
+            if (_player == null) return false;
+
+            if (_downCheckController == null) _downCheckController = _player.GetComponent<PlayerController>();
+
+            return _downCheckController != null && _downCheckController.State == Define.State.Die;
+        }
+    }
     #endregion
 
     #region ================ 피격 / 사망 =========================================================
@@ -97,6 +113,9 @@ public partial class GameManager
         }
 
         controller.State = Define.State.Die;
+
+        // 타르코프처럼 다른 소리는 모두 멈추고 사망 BGM(BGM2)만 재생한다.
+        Managers.Sound.PlayDeathBgm();
 
         // 손실 요약 팝업과 이후 처리는 MissionManager가 담당한다.
         MissionManager.ShowDeathSummary(Name, killerName, isTimeout);

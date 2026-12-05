@@ -261,9 +261,10 @@ public class ExtractionPoint : MonoBehaviour
             }
 
             Managers.UI.MakeSubItem<UI_Guide>()
-                .SetInfo(Loc.Format("{0} 탈출 중... ({1}초)",
-                        Mathf.CeilToInt(extractTime - timer)),
-                    Color.green);
+                  .SetInfo(Loc.Format("{0} 탈출 중... ({1}초)",
+                          Loc.Get(extractName),   // {0} 인자 누락으로 FormatException 발생 -> 코루틴 중단되던 버그 수정
+                          Mathf.CeilToInt(extractTime - timer)),
+                      Color.green);
 
             yield return new WaitForSeconds(1f);
             timer += 1f;

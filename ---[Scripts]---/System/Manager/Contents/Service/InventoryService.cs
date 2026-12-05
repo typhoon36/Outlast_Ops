@@ -198,5 +198,7 @@ public class InventoryService
     public void FromBackpackItem<TValue>(List<DataDictionary<int, TValue>> itemData, GameData targetGameData) where TValue : ItemData
         => _persistence.FromBackpackItem<TValue>(itemData, targetGameData);
 
+    public void FromExtraItems(GameData targetGameData) => _persistence.FromExtraItems(targetGameData);
+
     #endregion
 }

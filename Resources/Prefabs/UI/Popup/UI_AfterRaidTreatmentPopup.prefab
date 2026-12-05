@@ -7176,7 +7176,7 @@ GameObject:
   - component: {fileID: 3793354117197860008}
   - component: {fileID: 700637280867229433}
   m_Layer: 5
-  m_Name: ResultTitleText
+  m_Name: TitleText
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -7858,7 +7858,7 @@ GameObject:
   - component: {fileID: 1284735451719581846}
   - component: {fileID: 2854096788252111789}
   m_Layer: 5
-  m_Name: TotalHealthText
+  m_Name: TotalHpText
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
