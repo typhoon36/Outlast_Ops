@@ -87,7 +87,7 @@ namespace Scripts.Contents.Controllers.Monster
 
         void Update()
         {
-            // 플레이어가 쓰러지면 몬스터는 추적/공격을 멈추고 제자리에 선다. (사망 BGM만 남는 타르코프식 연출)
+            // 플레이어가 쓰러지면 몬스터는 추적/공격을 멈추고 제자리에 선다.
             if (Managers.Game != null && Managers.Game.IsPlayerDown)
             {
                 HaltForPlayerDown();

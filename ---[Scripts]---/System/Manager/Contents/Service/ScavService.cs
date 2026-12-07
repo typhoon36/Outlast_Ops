@@ -40,6 +40,13 @@ public class ScavService
     /// </summary>
     bool _hasBackup;
 
+    // 스캐브 레이드 동안 PMC의 부무기/권총/퀵슬롯/소지 컨테이너 내용물 백업
+    WeaponItemData _bkSecondary, _bkPistol;
+    Dictionary<int, ItemData> _bkRig, _bkPocket, _bkBackpack, _bkPouch, _bkQuick;
+
+    /// <summary>스캐브 로드아웃이 적용 중인지 (PMC 백업이 있는 동안 true)</summary>
+    public bool IsScavLoadoutActive => _hasBackup;
+
     /// <summary>
     /// 추첨에 성공했는지 여부입니다. (데이터 미로드 상태의 빈 결과가 캐시되는 것을 막는다)
     /// </summary>
@@ -140,7 +147,8 @@ public class ScavService
                  Enum.GetValues(typeof(Define.ArmorType)))
         {
             if (type == Define.ArmorType.Unknown ||
-                type == Define.ArmorType.MaxCount)
+                type == Define.ArmorType.MaxCount ||
+                type == Define.ArmorType.SecureContainer)   // 스캐브는 보안 컨테이너가 없다
             {
                 continue;
             }
@@ -165,52 +173,190 @@ public class ScavService
 
     /// <summary>
     /// 스캐브 레이드를 시작합니다.
-    /// PMC 장비를 백업하고 (미리 추첨된) 랜덤 스캐브 장비를 장착합니다.
+    /// PMC 장비/소지품을 통째로 백업하고, 랜덤 스캐브 장비와 랜덤 소지품으로 교체합니다.
     /// </summary>
     public void BeginScavRaid()
     {
-        _backupWeapon =
-            Managers.Game.CurrentWeapon;
+        GameManager g = Managers.Game;
 
-        _backupArmor =
-            new Dictionary<Define.ArmorType, ArmorItemData>(
-                Managers.Game.CurrentArmor);
+        // 그리드가 런타임 기준 데이터이므로, 교체 전에 PMC 그리드 상태를 데이터로 먼저 확정한다.
+        UI_InvenPopup.Instance?.SaveAllToData();
 
+        _backupWeapon = g.CurrentWeapon;
+        _bkSecondary = g.SecondaryWeapon;
+        _bkPistol = g.PistolWeapon;
+        _backupArmor = new Dictionary<Define.ArmorType, ArmorItemData>(g.CurrentArmor);
+        _bkRig = g.RigItem;
+        _bkPocket = g.PocketItem;
+        _bkBackpack = g.BackpackItem;
+        _bkPouch = g.PouchItem;
+        _bkQuick = g.QuickSlotList;
         _hasBackup = true;
 
         EnsureRolled();
 
-        Managers.Game.CurrentWeapon = _pendingWeapon;
+        g.CurrentWeapon = _pendingWeapon;
+        g.SecondaryWeapon = null;
+        g.PistolWeapon = null;
+        g.CurrentArmor = _pendingArmor;
 
-        Managers.Game.CurrentArmor = _pendingArmor;
+        g.RigItem = new Dictionary<int, ItemData>();
+        g.PocketItem = new Dictionary<int, ItemData>();
+        g.BackpackItem = new Dictionary<int, ItemData>();
+        g.PouchItem = new Dictionary<int, ItemData>();   // 스캐브는 보안 컨테이너 없음
+        g.QuickSlotList = new Dictionary<int, ItemData>();
+
+        FillScavLoot(g);
 
         // 다음 스캐브 런은 새로 추첨한다.
         _pendingWeapon = null;
         _pendingArmor = null;
         _rolledOk = false;
+
+        // 풀링된 인벤 팝업의 슬롯/그리드를 새 데이터 기준으로 다시 그린다.
+        UI_InvenPopup.Instance?.ReloadFromData();
     }
 
     /// <summary>
     /// 스캐브 레이드를 종료합니다.
-    /// PMC 장비를 복구하고 쿨다운을 시작합니다.
+    /// PMC 장비/소지품을 복구하고 쿨다운을 시작합니다.
     /// </summary>
-    public void EndScavRaid()
+    /// <param name="extracted">
+    /// true(탈출 성공)면 스캐브가 들고 있던 소지품(조끼/주머니/배낭)을 복구 직전에 스태시로 옮깁니다.
+    /// 스태시에 자리가 없는 아이템은 그 아이템만 제거됩니다. 사망/포기 시에는 전부 버려집니다.
+    /// </param>
+    public void EndScavRaid(bool extracted = false)
     {
         if (_hasBackup)
         {
-            Managers.Game.CurrentWeapon = _backupWeapon;
+            GameManager g = Managers.Game;
+            UI_InvenPopup popup = UI_InvenPopup.Instance;
 
-            Managers.Game.CurrentArmor = _backupArmor;
+            // 1) 탈출 성공: 그리드의 현재 상태를 스캐브 딕셔너리로 확정한 뒤 소지품을 수집한다.
+            //    (PMC 복구 전에 해야 PMC 데이터가 스캐브 그리드로 덮이지 않는다)
+            List<ItemData> carried = new List<ItemData>();
+            if (extracted)
+            {
+                popup?.SaveAllToData();
+                CollectCarried(g.RigItem, carried);
+                CollectCarried(g.PocketItem, carried);
+                CollectCarried(g.BackpackItem, carried);
+            }
 
-            _hasBackup = false;
+            // 2) PMC 데이터 복구
+            g.CurrentWeapon = _backupWeapon;
+            g.SecondaryWeapon = _bkSecondary;
+            g.PistolWeapon = _bkPistol;
+            g.CurrentArmor = _backupArmor;
+            g.RigItem = _bkRig;
+            g.PocketItem = _bkPocket;
+            g.BackpackItem = _bkBackpack;
+            g.PouchItem = _bkPouch;
+            g.QuickSlotList = _bkQuick;
+
+            _hasBackup = false;   // ReloadFromData보다 먼저 (스캐브 파우치 0칸 처리 해제)
             _backupWeapon = null;
+            _bkSecondary = null;
+            _bkPistol = null;
             _backupArmor = null;
+            _bkRig = _bkPocket = _bkBackpack = _bkPouch = _bkQuick = null;
+
+            // 3) 그리드에 남은 스캐브 아이템은 저장 없이 버리고 PMC 장비/소지품을 다시 그린다.
+            popup?.ReloadFromData();
+
+            // 4) 소지품을 스태시로 이관 (자리 없으면 해당 아이템만 제거)
+            if (extracted) MoveCarriedToStash(carried, popup);
         }
 
         float reputationFactor = Mathf.Lerp(1.3f, 0.7f, RepRatio);
 
         _cooldownEndTicks
             = DateTime.UtcNow.AddSeconds(DEFAULT_COOLDOWN_SEC * reputationFactor).Ticks;
+    }
+
+    static void CollectCarried(Dictionary<int, ItemData> bag, List<ItemData> into)
+    {
+        if (bag == null) return;
+        foreach (ItemData item in bag.Values)
+            if (item != null) into.Add(item);
+    }
+
+    static void MoveCarriedToStash(List<ItemData> carried, UI_InvenPopup popup)
+    {
+        if (carried.Count == 0) return;
+
+        int moved = 0, lost = 0;
+        foreach (ItemData item in carried)
+        {
+            item.isFoundInRaid = true;   // 레이드에서 얻은 아이템(FIR)
+
+            if (popup != null && popup.TryAddToStash(item)) moved++;
+            else lost++;                 // 자리가 없으면 이 아이템만 사라진다.
+        }
+
+        // SaveGame()은 그리드에서 데이터를 끌어오지 않으므로 스태시 변경분을 데이터에 반영한다.
+        popup?.SaveAllToData();
+
+        Debug.Log($"[ScavService] 스캐브 전리품 스태시 이관: {moved}개 이동, {lost}개 공간 부족으로 제거");
+    }
+
+    // ── 스캐브 랜덤 소지품 (탄창/탄약/정크/소모품 모두 랜덤) ──
+    static T RandomOf<T>(List<ItemData> all, Func<T, bool> filter = null) where T : ItemData
+    {
+        List<T> l = all.OfType<T>().Where(i => filter == null || filter(i)).ToList();
+        return l.Count == 0 ? null : l[Random.Range(0, l.Count)].ItemClone() as T;
+    }
+
+    static void Put(Dictionary<int, ItemData> bag, ItemData item)
+    {
+        if (item != null) bag[bag.Count] = item;
+    }
+
+    void FillScavLoot(GameManager g)
+    {
+        List<ItemData> all = Managers.Data.GetAllItems().ToList();
+        WeaponItemData w = g.CurrentWeapon;
+
+        if (w != null)
+        {
+            AmmoItemData ammo = RandomOf<AmmoItemData>(all, a => a.caliber == w.caliber);
+
+            if (ammo != null && w.SupportsMagazine)
+            {
+                // 구경 + CompatibleWeaponIds 모두 맞는 탄창만
+                Func<MagazineItemData, bool> fit = m => m.caliber == w.caliber && m.IsCompatibleWith(w.id);
+
+                MagazineItemData main = RandomOf(all, fit);
+                if (main != null)
+                {
+                    main.LoadAmmo(ammo, main.capacity);
+                    w.SetAttachedMag(main);
+                }
+
+                for (int i = Random.Range(0, 3); i > 0; i--)   // 조끼 예비 탄창 0~2개
+                {
+                    MagazineItemData spare = RandomOf(all, fit);
+                    if (spare == null) break;
+                    spare.LoadAmmo(ammo, Random.Range(1, spare.capacity + 1));
+                    Put(g.RigItem, spare);
+                }
+            }
+            else if (ammo != null)   // 샷건/리볼버: 낱탄
+            {
+                ammo.itemCount = Random.Range(6, 25);
+                Put(g.RigItem, ammo);
+            }
+        }
+
+        for (int i = Random.Range(1, 4); i > 0; i--)
+            Put(g.PocketItem, RandomOf<JunkItemData>(all));
+        if (Random.value < 0.5f)
+            Put(g.PocketItem, RandomOf<UseItemData>(all));
+
+        for (int i = Random.Range(1, 4); i > 0; i--)
+            Put(g.BackpackItem, Random.value < 0.5f
+                ? RandomOf<JunkItemData>(all)
+                : (ItemData)RandomOf<UseItemData>(all));
     }
 
     /// <summary>

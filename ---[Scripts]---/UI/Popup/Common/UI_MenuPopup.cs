@@ -69,7 +69,7 @@ public class UI_MenuPopup : UI_Popup
         {
             // 메뉴 끄기
             Managers.Game.isPopups[Define.Popup.Menu] = false;
-            Managers.Game._playScene._slotTip.OnSlotTip(false);
+            UI_ItemTooltip.Hide();
         }
     }
 

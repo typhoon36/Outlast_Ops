@@ -62,6 +62,14 @@ public static class GameStateSnapshotBuilder
         data.QuickSlotListData =
             GameManager.ToDictionary<int, ItemData>(game.QuickSlotList);
 
+        // 퀵슬롯은 슬롯 번호 → 아이템 ID만 따로 저장한다. (복원은 GameStateRestorer.RestoreQuickSlots)
+        Dictionary<int, int> quickSlotIds = new Dictionary<int, int>();
+        foreach (KeyValuePair<int, ItemData> pair in game.QuickSlotList)
+        {
+            if (pair.Value.IsNull() == false) quickSlotIds[pair.Key] = pair.Value.id;
+        }
+        data.QuickSlotItemIdData = GameManager.ToDictionary<int, int>(quickSlotIds);
+
         data.CurrentArmorData =
             GameManager.ToDictionary<Define.ArmorType, ArmorItemData>(game.CurrentArmor);
 

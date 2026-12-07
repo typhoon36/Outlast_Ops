@@ -28,7 +28,7 @@ public class GameData
 
     public List<DataDictionary<int, SkillProgress>> SkillProgressData = new List<DataDictionary<int, SkillProgress>>();
 
-    #region 스킬 성장 (타르코프식 사용량 기반)
+    #region 스킬 성장 (사용량 기반)
     public float StrSkillExp;
     public int StrSkillLevel;
     public float EnduranceSkillExp;
@@ -123,7 +123,7 @@ public class GameData
         new List<DataDictionary<int, float>>();
 
     // 상인별 누적 거래량(구매+판매 총액, RUB 환산 아님 - 통화별 액면가 그대로 누적).
-    // [실제 타르코프 정합성] 로열티 레벨업이 "캐릭터 레벨 + 평판 + 해당 상인 누적 지출액" 3조건을
+    // 로열티 레벨업이 "캐릭터 레벨 + 평판 + 해당 상인 누적 지출액" 3조건을
     // 동시에 요구하므로, 이 값이 더 이상 UI 표시 전용이 아니라 GetTraderLoyaltyLevel()의 게이팅
     // 조건으로도 쓰인다. 진행에 영향을 주는 값이 됐으므로 세이브 대상으로 전환함(과거엔 NonSerialized
     // 런타임 전용 필드였음 - 재접속하면 초기화되는 버그가 있었음).
@@ -187,6 +187,12 @@ public class GameData
 
     public List<DataDictionary<int, ItemData>> QuickSlotListData =
         new List<DataDictionary<int, ItemData>>();
+
+    // 퀵슬롯 배정 저장용: 슬롯 번호 → 아이템 ID.
+    // ItemData는 abstract라 JsonUtility(다형성 미지원)로는 아이템 본체가 복원되지 않는다.
+    // 그래서 ID만 저장하고, 로드 후 인벤토리의 실제 아이템에 다시 연결한다. (GameStateRestorer.RestoreQuickSlots)
+    public List<DataDictionary<int, int>> QuickSlotItemIdData =
+        new List<DataDictionary<int, int>>();
 
     public List<DataDictionary<Define.ArmorType, ArmorItemData>> CurrentArmorData =
         new List<DataDictionary<Define.ArmorType, ArmorItemData>>();

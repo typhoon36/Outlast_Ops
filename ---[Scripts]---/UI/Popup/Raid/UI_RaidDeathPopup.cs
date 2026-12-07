@@ -79,6 +79,7 @@ public class UI_RaidDeathPopup : UI_Popup
     public void SetInfoDeath(string playerName, string killerName,
         float elapsedSeconds, int expGained, Action onConfirm, bool isTimeout = false)
     {
+        Init();   // 생성 직후엔 Start()(다음 프레임) 전이라 Bind가 안 끝나 SetText가 전부 무시된다.
         _onConfirm = onConfirm;
         _isDeathResult = true;
 
@@ -110,6 +111,7 @@ public class UI_RaidDeathPopup : UI_Popup
     /// <param name="onConfirm"> 확인 버튼 클릭 시 호출될 액션 </param>
     public void SetInfoExtracted(string playerName, float elapsedSeconds, int expGained, Action onConfirm)
     {
+        Init();   // 위와 같은 이유. 안 하면 프리팹 기본값 "사망"이 그대로 보인다.
         _onConfirm = onConfirm;
         _isDeathResult = false;
         ShowPage(isKillListPage: false);

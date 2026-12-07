@@ -12,7 +12,6 @@ namespace Scripts.Contents.Scenes
         // 기존 단일 스폰을 남겨두어 에디터 호환성을 유지합니다.
         [SerializeField] Transform playerSpawn;
 
-        // 타르코프식 다중 스폰 포인트 지원
         [Header("다중 스폰 포인트 (비어있으면 기존 playerSpawn 사용)")]
         [SerializeField] Transform[] playerSpawns;
         [SerializeField] bool randomizeSpawn = true; // false면 배열의 첫 번째를 사용

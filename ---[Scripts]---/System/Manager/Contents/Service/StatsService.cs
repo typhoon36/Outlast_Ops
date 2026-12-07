@@ -100,11 +100,11 @@ public class StatsService
     #endregion
 
     public const int MIN_SKILL_LEVEL = 1;  // 모든 스킬은 1레벨부터 시작
-    public const int MAX_SKILL_LEVEL = 51; // 타르코프 실제 상한(0~51)에 맞춤 (시작 레벨만 1로 변경)
+    public const int MAX_SKILL_LEVEL = 51;
 
     // 시트(SkillData)의 스킬 id 중 전용 스킬(근력/지구력/생명력)과 같은 스킬.
     // 같은 스킬이 두 벌의 레벨을 갖지 않도록, 이 id들은 전용 스킬의 값을 그대로 읽고 올린다.
-    // Health는 타르코프처럼 근력/지구력/생명력 경험치를 얻을 때 함께 오른다.
+    // Health는 근력/지구력/생명력 경험치를 얻을 때 함께 오른다.
     public const int SKILL_ID_ENDURANCE = 1;
     public const int SKILL_ID_HEALTH = 2;
     public const int SKILL_ID_IMMUNITY = 3;

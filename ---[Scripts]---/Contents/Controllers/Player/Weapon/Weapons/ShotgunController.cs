@@ -35,6 +35,16 @@ namespace Scripts.Contents.Controllers.Player.Weapon
             AttachMagazine(tubeMagazine); // 약실 비어있으므로 이 시점엔 챔버링 안 됨 - 정상
         }
 
+        // 샷건/리볼버: 구경이 맞는 낱탄이 인벤토리에 있어야 재장전 가능
+        public override bool CanReload()
+        {
+            if (_isJammed) return true;
+            if (loadedMagazine != null && loadedMagazine.IsFull && chamberedRound != null) return false;
+
+            WeaponItemData data = ResolveWeaponData();
+            return !data.IsNull() && Managers.Game.HasAmmo(data.caliber);
+        }
+
         public override void Reload()
         {
             // 이미 꽉 차있고 잼도 아니면 재장전 불필요 (base와 동일 기준으로 통일)

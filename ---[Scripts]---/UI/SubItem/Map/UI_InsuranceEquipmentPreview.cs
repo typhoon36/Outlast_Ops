@@ -124,7 +124,8 @@ namespace Scripts.UI.SubItem
             FillGrid(row, items, cols, rows);
         }
 
-        // row의 UI_GridContainer를 cols x rows로 다시 만들고 items를 First-Fit으로 채운다(인벤토리 복원과 동일 방식).
+        // row의 UI_GridContainer를 cols x rows로 다시 만들고 items를 인벤토리 복원과 같은 규칙으로 채운다.
+        // 저장된 배치 위치가 있으면 플레이어가 놓은 그대로, 없으면 First-Fit.
         void FillGrid(Transform row, System.Collections.Generic.Dictionary<int, ItemData> items, int cols, int rows)
         {
             if (row == null) return;
@@ -145,11 +146,7 @@ namespace Scripts.UI.SubItem
             grid.Resize(cols, rows);
             if (items == null) return;
 
-            foreach (ItemData item in items.Values)
-            {
-                if (item == null || item.IsNull() || item.id == 0) continue;
-                grid.TryAdd(item);
-            }
+            InventoryGridPersistence.PlaceAll(grid, items.Values, skipEmpty: true);
         }
 
         void SetArmor(Gameobjects slotKey, Define.ArmorType type)

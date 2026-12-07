@@ -113,7 +113,7 @@ public class UseItemData : ItemData
                     float rawSideEffectSec = Mathf.Max(0f, stimSideEffectDuration);
                     float sideEffectSec = rawSideEffectSec * Managers.Game.Stats.NegativeEffectDurationMultiplier;
 
-                    // useValue = 버프 동안 추가되는 초당 스태미나 회복 속도 (타르코프 스팀은 즉시 회복이 아님)
+                    // useValue = 버프 동안 추가되는 초당 스태미나 회복 속도
                     Managers.Game.Health.ApplyStim(buffSec, sideEffectSec, useValue);
                     Managers.Game.Stats.AddImmunitySkillExp(rawSideEffectSec * IMMUNITY_EXP_PER_SIDE_EFFECT_SEC);
                     return Consume(1);

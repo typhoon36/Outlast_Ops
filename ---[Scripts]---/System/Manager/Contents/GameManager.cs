@@ -334,6 +334,12 @@ public partial class GameManager
     public void Clear()
     {
         OnSpawnEvent = null;
+
+        // DontDestroyOnLoad인 인게임 HUD를 씬 이동 시 제거한다. (타이틀/스태시에 남지 않게)
+        if (_playScene != null) UnityEngine.Object.Destroy(_playScene.gameObject);
+        _playScene = null;
+
+        ClearRaidWorld();   // 사망/포기 경로는 거치지 않아 남는 _player 정리 (이미 정리됐으면 no-op)
     }
     #endregion
 }

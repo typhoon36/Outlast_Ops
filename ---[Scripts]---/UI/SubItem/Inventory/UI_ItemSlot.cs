@@ -11,15 +11,8 @@ public class UI_ItemSlot : UI_Slot
 
     public ItemData item;
 
-    // 호버 툴팁. _playScene은 GameScene에서만 생성되므로 Stash/TraderList 씬에서는 null일 수 있음
-    protected static UI_ItemTooltipPopup SlotTip
-    {
-        get
-        {
-            var playScene = Managers.Game._playScene;
-            return playScene != null ? playScene._slotTip : null;
-        }
-    }
+    // 호버 툴팁 (최상단 오버레이 SubItem, 모든 씬에서 사용 가능)
+    protected static UI_ItemTooltip SlotTip => UI_ItemTooltip.Instance;
     public int itemCount;
 
     public override void SetInfo()

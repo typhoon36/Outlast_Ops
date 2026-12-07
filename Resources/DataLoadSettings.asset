@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 55f55e42022bbba40a79a31b92f67423, type: 3}
   m_Name: DataLoadSettings
   m_EditorClassIdentifier: Assembly-CSharp::DataLoadSettings
-  maxAttempts: 5
-  timeoutSeconds: 12
+  maxAttempts: 30
+  timeoutSeconds: 20
   backoffSeconds: 1
-  overallTimeoutBuffer: 30
+  overallTimeoutBuffer: 60

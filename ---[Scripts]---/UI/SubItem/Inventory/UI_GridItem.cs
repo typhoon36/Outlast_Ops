@@ -37,6 +37,14 @@ public class UI_GridItem : MonoBehaviour,
     public bool OriginRotated => _origRotated;
     public bool IsSearched => _isSearched;
 
+    // Ctrl을 누른 채 드래그하면 "개수 지정 이동"(스택 일부만 이동)으로 처리한다.
+    // 스태시/인벤토리/루팅 그리드 모두 UI_GridItem + UI_GridContainer를 공용으로 쓰므로 여기서 한 번만 판정한다.
+    bool _splitMoveHeld;
+    public bool IsSplitMoveRequested => _splitMoveHeld && Item != null && Item.itemCount > 1;
+
+    static bool IsCtrlHeld() => Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+
+
     /// <summary>드래그 중 R키로 돌렸더라도, 그리드에 기록된 점유 칸 기준(원래 회전)으로 되돌린다. 제거 직전에 호출.</summary>
     public void RestoreRotationForRemoval()
     {
@@ -187,6 +195,7 @@ public class UI_GridItem : MonoBehaviour,
 
         if (_canvas == null) _canvas = GetComponentInParent<Canvas>();
         UI_GridContainer.DraggingItem = this;
+        _splitMoveHeld = IsCtrlHeld();
 
         _originalParent = transform.parent;
         _originalSiblingIndex = transform.GetSiblingIndex();
@@ -211,6 +220,9 @@ public class UI_GridItem : MonoBehaviour,
 
     public void OnDrag(PointerEventData e)
     {
+        // 드롭 직전에 Ctrl을 눌렀다 뗐다 해도 반영되도록 매 프레임 갱신
+        _splitMoveHeld = IsCtrlHeld();
+
         Camera cam = GetEventCamera();
         DragTopLeftScreen = e.position - _grabOffset;
 
@@ -221,7 +233,7 @@ public class UI_GridItem : MonoBehaviour,
         _rt.GetWorldCorners(_corners);
         _rt.position += target - _corners[1];
 
-        // R키: 드래그 중 회전 토글 (타르코프 방식)
+        // R키: 드래그 중 회전 토글
         if (Input.GetKeyDown(KeyCode.R))
             SetRotated(!IsRotated);
 
@@ -875,16 +887,46 @@ public class UI_GridItem : MonoBehaviour,
             int space = Item.itemMaxCount - Item.itemCount;
             if (space <= 0) return;
 
-            int moved = Mathf.Min(space, droppedGridItem.Item.itemCount);
-            Item.itemCount += moved;
-            droppedGridItem.Item.itemCount -= moved;
-            RefreshUI();
+            int movable = Mathf.Min(space, droppedGridItem.Item.itemCount);
 
-            if (droppedGridItem.Item.itemCount <= 0)
-                droppedGridItem.Container.RemoveItem(droppedGridItem); // 원본 스택 전부 옮겨졌으면 제거
-            else
-                droppedGridItem.RefreshUI(); // 남은 만큼만 갱신
+            // Ctrl+드래그: 옮길 개수를 먼저 묻는다. 드래그한 아이템은 OnEndDrag에서 원위치로 복귀하고,
+            // 병합은 팝업 확인 시점에 실행된다. (옮길 수 있는 개수가 1개뿐이면 물어볼 필요가 없다)
+            if (droppedGridItem.IsSplitMoveRequested && movable > 1)
+            {
+                UI_NumberCheckPopup popup = Managers.UI.ShowPopupUI<UI_NumberCheckPopup>();
+                popup?.SetInfo(movable, count => MergeStackFrom(droppedGridItem, count));
+                return;
+            }
+
+            MergeStackFrom(droppedGridItem, movable);
         }
+    }
+
+    /// <summary>
+    /// source 스택에서 requestedCount개를 이 스택으로 옮긴다.
+    /// 팝업 확인 사이에 아이템이 사라지거나 바뀌었을 수 있어 실행 시점에 다시 검증한다.
+    /// </summary>
+    void MergeStackFrom(UI_GridItem source, int requestedCount)
+    {
+        if (this == null || source == null) return;
+        if (Container == null || !Container._placed.ContainsKey(this)) return;
+        if (source.Container == null || !source.Container._placed.ContainsKey(source)) return;
+        if (Item.id != source.Item.id || !CanStackTogether(Item, source.Item)) return;
+
+        int moved = Mathf.Min(requestedCount, Item.itemMaxCount - Item.itemCount, source.Item.itemCount);
+        if (moved <= 0) return;
+
+        Item.itemCount += moved;
+        source.Item.itemCount -= moved;
+        RefreshUI();
+
+        if (source.Item.itemCount <= 0)
+            source.Container.RemoveItem(source); // 원본 스택 전부 옮겨졌으면 제거
+        else
+            source.RefreshUI(); // 남은 만큼만 갱신
+
+        // 병합은 추가/제거 이벤트가 없어 무게 캐시가 갱신되지 않으므로 직접 무효화한다.
+        Managers.Game.Inventory?.MarkWeightDirty();
     }
 }
 

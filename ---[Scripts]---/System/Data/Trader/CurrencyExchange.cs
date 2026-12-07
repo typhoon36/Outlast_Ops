@@ -1,11 +1,11 @@
 using UnityEngine;
 
 // 통화 환율 유틸리티. RUB를 기준 통화로 삼아 EUR/USD로 상호 환산한다.
-// 타르코프처럼 "구매 시 스태시에서 자동환전" 로직(GameManager.TrySpend)이 이 클래스를 사용한다.
+// "구매 시 스태시에서 자동환전" 로직(GameManager.TrySpend)이 이 클래스를 사용한다.
 // 실제 서비스에서는 상인/이벤트에 따라 환율이 변동할 수 있으므로, 필요 시 SetRate로 런타임 조정 가능하게 열어둠.
 public static class CurrencyExchange
 {
-    // 1 EUR/USD = 몇 RUB인지 (타르코프 대략적인 기본값과 유사한 비율)
+    // 1 EUR/USD = 몇Gold인지 (대략적인 기본값과 유사한 비율)
     static float _rubPerEur = 140f;
     static float _rubPerUsd = 125f;
 

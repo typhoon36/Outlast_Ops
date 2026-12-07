@@ -44,6 +44,10 @@ public class ExtractionPoint : MonoBehaviour
     static readonly List<ExtractionPoint> _active = new List<ExtractionPoint>();
     public static IReadOnlyList<ExtractionPoint> Active => _active;
 
+    // UI_PlayScene의 ExtractionCountText용. 남은 초를 1초마다 알리고, 끝나거나 취소되면 End를 보낸다.
+    public static event System.Action<int> OnExtractCountdown;
+    public static event System.Action OnExtractCountdownEnd;
+
     /// <summary>
     /// 이번 레이드에서 내 모드(PMC/스캐브) 기준으로 목록에 노출되는 탈출구인지 여부.
     /// 이번 레이드에 닫혀 있거나 다른 모드 전용이면 false.
@@ -77,6 +81,13 @@ public class ExtractionPoint : MonoBehaviour
     void OnDisable()
     {
         _active.Remove(this);
+
+
+        if (_extractCoroutine != null)
+        {
+            _extractCoroutine = null;
+            OnExtractCountdownEnd?.Invoke();
+        }
     }
 
     void OnTriggerEnter(Collider other)
@@ -110,6 +121,7 @@ public class ExtractionPoint : MonoBehaviour
         {
             StopCoroutine(_extractCoroutine);
             _extractCoroutine = null;
+            OnExtractCountdownEnd?.Invoke();
 
             Managers.UI.MakeSubItem<UI_Guide>()
                 .SetInfo(Loc.Get("탈출 취소됨"), Color.yellow);
@@ -241,12 +253,14 @@ public class ExtractionPoint : MonoBehaviour
         {
             if (!_isPlayerInZone)
             {
+                OnExtractCountdownEnd?.Invoke();
                 yield break;
             }
 
             if (PlayerHealth.LastHitTime >= startTime)
             {
                 _extractCoroutine = null;
+                OnExtractCountdownEnd?.Invoke();
 
                 yield break;
             }
@@ -256,19 +270,19 @@ public class ExtractionPoint : MonoBehaviour
             if (midReason != null)
             {
                 _extractCoroutine = null;
+                OnExtractCountdownEnd?.Invoke();
 
                 yield break;
             }
 
-            Managers.UI.MakeSubItem<UI_Guide>()
-                  .SetInfo(Loc.Format("{0} 탈출 중... ({1}초)",
-                          Loc.Get(extractName),   // {0} 인자 누락으로 FormatException 발생 -> 코루틴 중단되던 버그 수정
-                          Mathf.CeilToInt(extractTime - timer)),
-                      Color.green);
+            // 매초 Guide를 새로 띄우면 메시지가 겹치므로, 고정 위치의 ExtractionCountText로 표시한다.
+            OnExtractCountdown?.Invoke(Mathf.CeilToInt(extractTime - timer));
 
             yield return new WaitForSeconds(1f);
             timer += 1f;
         }
+
+        OnExtractCountdownEnd?.Invoke();
 
         if (requireRoubles > 0)
         {

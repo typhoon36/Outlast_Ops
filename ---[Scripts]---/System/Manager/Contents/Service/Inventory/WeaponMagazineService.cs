@@ -1,11 +1,12 @@
+using Scripts.Contents.Controllers.Player.Weapon;
 using Scripts.Controller.Player;
 using UnityEngine;
 
-/// <summary>
-/// 무기에 탄창을 꽂고 빼는 인벤토리 UI 동작(드래그&드롭 장착, Ctrl+클릭 분리)을 담당한다.
-/// - 상태는 WeaponItemData.attachedMag에 저장되므로 스태시/인벤토리/세이브 어디서든 무기와 함께 이동한다.
-/// - 레이드 중이면 실제 무기 컨트롤러에도 즉시 반영한다(WeaponController.RefreshMagazineFromData).
-/// </summary>
+/*
+ * File : WeaponMagazineService.cs
+ * Desc : 무기-탄창 연동 서비스. 무기에 탄창을 꽂고 빼는 인벤토리 UI 동작을 담당한다.
+ *        무기 컨트롤러는 WeaponController.RefreshMagazineFromData()를 통해 데이터 변경을 반영한다.
+ */
 public static class WeaponMagazineService
 {
     /// <summary>
@@ -63,6 +64,25 @@ public static class WeaponMagazineService
         weapon.SetAttachedMag(null);
         weaponGridItem?.RefreshUI();
         RefreshLiveWeapon(weapon);
+        return true;
+    }
+
+    /// <summary>
+    /// 레이드 중 손에 든 무기의 재장전이면 재장전 애니메이션을 먼저 재생하고, 끝난 뒤 apply를 실행한다.
+    /// (apply가 null이면 인벤토리에서 탄창/탄약을 찾아 급탄하는 기본 재장전)
+    /// 반환 true  = 라이브 무기로 처리됨(예약했거나, 지금은 불가해서 거부함) → 호출자는 즉시 처리하지 말 것.
+    /// 반환 false = 플레이어/손에 든 무기가 아님(스태시 등) → 호출자가 즉시 처리.
+    /// </summary>
+    public static bool TryReloadWithAnimation(WeaponItemData weapon, System.Action apply, bool force)
+    {
+        GameObject playerObject = Managers.Game.GetPlayer();
+        PlayerController player = playerObject != null ? playerObject.GetComponent<PlayerController>() : null;
+        if (player == null || weapon == null) return false;
+
+        WeaponController live = player.FindWeaponByItemId(weapon.id);
+        if (live == null || !player.IsActiveWeapon(live)) return false;
+
+        player.RequestReload(apply, force);
         return true;
     }
 

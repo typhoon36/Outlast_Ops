@@ -140,7 +140,6 @@ public class HealthService
     }
 
     // ── 스팀/각성제(Stim) ────────────────────────────────────────────────
-    // 타르코프의 각성제류(SJ6 등)처럼 "즉시 버프 → 종료 후 부작용" 2단계 구조.
     // PainKiller와 달리 순수 런타임 버프가 아니라 부작용까지 있어 별도 타이머 2개로 관리한다.
     // _stimSideEffectEndTime은 "버프가 끝난 시점부터" 흘러가는 게 아니라 ApplyStim() 시점에
     // buffDuration + sideEffectDuration을 미리 더해 절대시각으로 고정해둔다 (도중에 재투여해도
@@ -151,8 +150,7 @@ public class HealthService
     public bool IsStimBuffActive => Time.time < _stimBuffEndTime;
     public bool IsStimSideEffectActive => !IsStimBuffActive && Time.time < _stimSideEffectEndTime;
 
-    // 스팀 버프 동안 추가되는 스태미나 회복 속도(초당). 타르코프의 스팀은 즉시 회복이 아니라
-    // 지속시간 동안 회복 속도를 올리는 방식이다 (예: SJ6는 +2/초).
+    // 스팀 버프 동안 추가되는 스태미나 회복 속도(초당).
     float _stimStaminaRecoveryBonus;
 
     public float StimStaminaRecoveryBonus => IsStimBuffActive ? _stimStaminaRecoveryBonus : 0f;
@@ -165,7 +163,7 @@ public class HealthService
     }
 
     // ── 뇌진탕/이명(Concussion) ──────────────────────────────────────────
-    // 원본 타르코프처럼 "헬멧이 관통을 막아낸 순간"에 뇌진탕 상태가 잠깐 걸린다.
+    // "헬멧이 관통을 막아낸 순간"에 뇌진탕 상태가 잠깐 걸린다.
     // 순수 런타임 버프(세이브 불필요)라 PainKiller/Stim과 같은 패턴으로 여기 보관.
     float _concussionEndTime = -1f;
     public bool IsConcussed => Time.time < _concussionEndTime;
@@ -307,7 +305,7 @@ public class HealthService
     }
 
 
-    // 맞은 부위의 체력이 0이 되면, 그 피해를 다른 부위로 분산시키는 메서드 (타르코프 부위별 배율 적용)
+    // 맞은 부위의 체력이 0이 되면, 그 피해를 다른 부위로 분산시키는 메서드 (부위별 배율 적용)
     void SpreadOverflow(Define.BodyPart from, int overflow)
     {
         // 머리(Head)나 흉부(Thorax)가 파괴되면 사망하므로 데미지 분산 필요 없음
@@ -378,7 +376,7 @@ public class HealthService
         _painKillerEndTime = -1f; // 진통제 버프도 함께 정리 (레이드 종료 후에는 의미 없는 상태라 리셋)
     }
 
-    // 사망/실종 후 복귀: 모든 신체 부위를 최대 체력의 일정 비율로 설정한다 (타르코프의 사망 후 30%).
+    // 사망/실종 후 복귀: 모든 신체 부위를 최대 체력의 일정 비율로 설정한다 (사망 후 30%).
     // 파괴된 부위도 되살리며 최대 체력은 줄이지 않는다. 출혈과 지혈대는 제거해 복귀 직후 다시 죽지 않게 한다.
     public void SetHealthAfterDeath(float ratio = 0.3f)
     {

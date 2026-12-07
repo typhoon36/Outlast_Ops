@@ -162,6 +162,8 @@ namespace Scripts.Contents.Controllers.Monster
             //상호작용이 되는 레이어로 변경(살아있는 몬스터와 구분)
             gameObject.layer = (int)Define.Layer.DeadBody;
 
+            IgnorePlayerBodyCollision();
+
             // 부위별 자식 콜라이더(머리/팔/다리 등)도 DeadBody로 바꾼다.
             // 안 바꾸면 Monster 레이어로 남아 시체가 총알을 막고, 상호작용 레이도 부위에 따라 어긋난다.
             foreach (Collider col in GetComponentsInChildren<Collider>(true))
@@ -232,6 +234,24 @@ namespace Scripts.Contents.Controllers.Monster
 
             RegisterCorpseAndEvictIfNeeded();
         }
+
+        // 시체 콜라이더를 끄면 상호작용 레이캐스트(확인/시체)도 맞지 않게 된다.
+        // 그래서 콜라이더는 살려 두고, 플레이어의 CharacterController와의 물리 충돌만 무시한다.
+        void IgnorePlayerBodyCollision()
+        {
+            GameObject player = Managers.Game.GetPlayer();
+            if (player == null) return;
+
+            CharacterController controller = player.GetComponent<CharacterController>();
+            if (controller == null || controller.enabled == false) return;
+
+            foreach (Collider col in GetComponentsInChildren<Collider>())
+            {
+                if (col == null || col.isTrigger) continue;
+                Physics.IgnoreCollision(controller, col, true);
+            }
+        }
+
 
         // 앞으로 쓰러뜨린 뒤 애니메이터를 멈춰 자세를 고정한다 (사망 클립 불필요).
         IEnumerator FallAndFreeze()

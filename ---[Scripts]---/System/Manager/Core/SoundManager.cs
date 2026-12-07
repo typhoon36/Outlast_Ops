@@ -10,7 +10,7 @@ public class SoundManager
     // 사망 연출 중인가. true인 동안은 월드 소리(효과음/3D 소리)를 새로 재생하지 않는다.
     bool _isDeathAudio;
 
-    // 사망 BGM (Resources/Sounds/ 기준). 타르코프처럼 한 번만 재생하려면 false, 반복하려면 true.
+    // 사망 BGM (Resources/Sounds/ 기준). 한 번만 재생하려면 false, 반복하려면 true.
     const string DeathBgmPath = "BGM/BGM2";
     const bool DeathBgmLoop = false;
 

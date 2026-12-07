@@ -78,6 +78,50 @@ public static class GameStateRestorer
     }
 
     /// <summary>
+    /// 퀵슬롯 배정을 복원합니다. 슬롯 번호 → 아이템 ID로 저장해 둔 값을 인벤토리의 실제 아이템에 다시 연결합니다.
+    /// 아이템 본체는 JsonUtility로 복원되지 않으므로(ItemData가 abstract), 반드시 인벤토리 복원 이후에 호출해야 합니다.
+    /// 구버전 세이브(ID 목록 없음)는 기존 값을 그대로 둡니다.
+    /// </summary>
+    public static void RestoreQuickSlots(GameData data)
+    {
+        if (data.QuickSlotItemIdData == null || data.QuickSlotItemIdData.Count == 0) return;
+
+        Dictionary<int, int> ids = GameManager.FromDictionary<int, int>(data.QuickSlotItemIdData);
+        Dictionary<int, ItemData> restored = new Dictionary<int, ItemData>();
+
+        foreach (KeyValuePair<int, int> pair in ids)
+        {
+            ItemData found = FindItemById(data, pair.Value);
+
+            // 그사이 사용/판매로 사라진 아이템이면 그 슬롯은 비운다.
+            if (found != null) restored[pair.Key] = found;
+        }
+
+        data.QuickSlotList = restored;
+    }
+
+    // 레이드에 들고 가는 곳(주머니 → 조끼 → 배낭)부터, 마지막으로 스태시 순서로 같은 ID의 아이템을 찾는다.
+    static ItemData FindItemById(GameData data, int itemId)
+    {
+        Dictionary<int, ItemData>[] storages =
+        {
+            data.PocketItem, data.RigItem, data.BackpackItem, data.InvenItem
+        };
+
+        foreach (Dictionary<int, ItemData> storage in storages)
+        {
+            if (storage == null) continue;
+
+            foreach (ItemData item in storage.Values)
+            {
+                if (item != null && item.id == itemId) return item;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// 세이브에 없는 정적 데이터(대사 등)를 DataManager 원본에서 다시 연결하고,
     /// 손상된 퀘스트 우편을 정리합니다.
     /// </summary>

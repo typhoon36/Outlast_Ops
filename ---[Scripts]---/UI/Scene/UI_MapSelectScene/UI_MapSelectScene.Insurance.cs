@@ -16,6 +16,7 @@ namespace Scripts.UI.Scene
         TraderData _selectedInsuranceTrader;
         List<UI_InsuranceItemSlot> _insuranceSlots = new List<UI_InsuranceItemSlot>();
         UI_InsuranceEquipmentPreview _equipmentPreview;
+        Color? _defaultInsuranceCostColor;   // 보험료 텍스트의 원래 색 (소지금 부족 시 빨강으로 바꿨다가 되돌린다)
 
         // 회수 소요시간 라벨 기준(초)
         const float FastCollectMaxSec = 18000f;
@@ -113,9 +114,14 @@ namespace Scripts.UI.Scene
 
         void OnChangeInsuranceTrader(int index)
         {
+            // 보험업자를 바꾸면 보험료가 달라져 목록을 다시 만든다. 이때 체크해 둔 항목이 풀리지 않게 기억해 둔다.
+            HashSet<ItemData> keepChecked = new HashSet<ItemData>();
+            foreach (UI_InsuranceItemSlot slot in _insuranceSlots)
+                if (slot.IsChecked && !slot.Item.isInsured) keepChecked.Add(slot.Item);
+
             _selectedInsuranceTrader = (index >= 0 && index < _insuranceTraders.Count) ? _insuranceTraders[index] : null;
             RefreshInsuranceTraderInfo();
-            RefreshInsuranceItemList();
+            RefreshInsuranceItemList(keepChecked);
         }
 
         // 트레이더 아이콘 + 회수 시간 + 회수 소요시간(느림/보통/빠름) + 소지금 표시
@@ -249,7 +255,7 @@ namespace Scripts.UI.Scene
 
         #region === Select & Buy ===
         // 현재 장착 중이거나 보관 중인 보험 가능 아이템 목록을 그린다.
-        void RefreshInsuranceItemList()
+        void RefreshInsuranceItemList(HashSet<ItemData> keepChecked = null)
         {
             GameObject parent = GetObject((int)Gameobjects.InsuranceItemLayoutGroup);
             if (parent == null) return;
@@ -267,6 +273,9 @@ namespace Scripts.UI.Scene
                 slot.SetInfo(item, cost, item.isInsured, OnToggleInsuranceItem);
                 slot.SetIndent(indent);
                 _insuranceSlots.Add(slot);
+
+
+                if (keepChecked != null && keepChecked.Contains(item)) slot.SetChecked(true);
             }
 
             RefreshInsuranceCostText();
@@ -296,8 +305,42 @@ namespace Scripts.UI.Scene
                     total += Managers.Game.GetInsuranceCost(slot.Item, _selectedInsuranceTrader);
             }
 
-            SetText(Texts.InsuranceTotalCostText, Loc.Format($"비용 : \n {0:N0}", total));
+            // 주의: 앞에 $를 붙이면 {0:N0}가 숫자 0으로 먼저 계산돼 합계가 항상 0으로 표시된다.
+            SetText(Texts.InsuranceTotalCostText, Loc.Format("비용 : \n {0:N0}", total));
             SetText(Texts.InsuranceSelectedCountText, Loc.Format("{0}개의 아이템이 선택됨", checkedCount));
+
+            // 소지금보다 비싸면 보험료를 빨간색으로 표시
+            long wallet = _selectedInsuranceTrader != null
+                ? Managers.Game.GetCurrency(_selectedInsuranceTrader.preferredCurrency) : 0;
+
+            TextMeshProUGUI costText = GetText((int)Texts.InsuranceTotalCostText);
+            if (costText != null)
+            {
+                if (_defaultInsuranceCostColor == null) _defaultInsuranceCostColor = costText.color;
+                costText.color = total > wallet ? Color.red : _defaultInsuranceCostColor.Value;
+            }
+
+            SyncSelectAllToggle();
+        }
+
+        // 개별 체크 상태에 맞춰 "전체 보험 들기" 토글을 갱신한다. (이벤트는 발생시키지 않는다)
+        void SyncSelectAllToggle()
+        {
+            Toggle selectAll = GetObject((int)Gameobjects.InsuranceSelectAllToggle)?.GetComponent<Toggle>();
+            if (selectAll == null) return;
+
+            int selectable = 0;
+            int selected = 0;
+            foreach (UI_InsuranceItemSlot slot in _insuranceSlots)
+            {
+                if (slot.Item.isInsured) continue;
+
+                selectable++;
+                if (slot.IsChecked) selected++;
+            }
+
+            selectAll.SetIsOnWithoutNotify(selectable > 0 && selected == selectable);
+
         }
 
         void OnClickBuyInsurance()
@@ -305,6 +348,21 @@ namespace Scripts.UI.Scene
             if (_selectedInsuranceTrader == null)
             {
                 ShowGuide("보험업자를 선택해주세요.", Color.yellow);
+                return;
+            }
+
+            // 소지금이 모자라면 일부만 가입되지 않도록 먼저 전체 보험료를 확인한다.
+            int requiredTotal = 0;
+            foreach (UI_InsuranceItemSlot slot in _insuranceSlots)
+            {
+                if (!slot.IsChecked || slot.Item.isInsured) continue;
+                requiredTotal += Managers.Game.GetInsuranceCost(slot.Item, _selectedInsuranceTrader);
+            }
+
+            long wallet = Managers.Game.GetCurrency(_selectedInsuranceTrader.preferredCurrency);
+            if (requiredTotal > wallet)
+            {
+                ShowGuide(Loc.Format("보험료가 부족합니다. (필요 {0:N0} / 보유 {1:N0})", requiredTotal, wallet), Color.yellow);
                 return;
             }
 
@@ -324,7 +382,7 @@ namespace Scripts.UI.Scene
 
             if (insuredCount == 0)
             {
-                ShowGuide("보험에 가입할 아이템을 선택하거나 골드를 확인해주세요.", Color.yellow);
+                ShowGuide("보험에 가입할 아이템을 선택해주세요.", Color.yellow);
                 return;
             }
 

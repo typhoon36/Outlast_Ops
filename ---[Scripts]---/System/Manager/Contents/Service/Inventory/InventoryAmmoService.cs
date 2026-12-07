@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
@@ -16,6 +17,40 @@ public class InventoryAmmoService
     }
 
     /// <summary>
+    /// 탄약/탄창을 찾을 그리드 목록.
+    /// 레이드 중에는 주머니·조끼(리그)·배낭·시큐어 컨테이너를 항상 포함한다(인벤토리가 닫혀 있어도).
+    /// 스태시 등 그 외에는 기존처럼 IsCarriedByPlayer로 등록된 그리드를 쓴다. 루팅 패널은 아직 내 물건이 아니므로 제외.
+    /// </summary>
+    static List<UI_GridContainer> Sources()
+    {
+        var list = new List<UI_GridContainer>();
+
+        if (MissionManager.State == RaidState.InRaid)
+        {
+            UI_InvenPopup inven = UI_InvenPopup.Instance;
+            if (inven != null)
+            {
+                foreach (UI_GridContainer g in inven.GetRaidCarriedGrids())
+                    if (g != null && !list.Contains(g)) list.Add(g);
+            }
+        }
+
+        foreach (UI_GridContainer g in UI_GridContainer.PlayerCarriedContainers)
+            if (g != null && !g.IsLootSource && !list.Contains(g)) list.Add(g);
+
+        return list;
+    }
+
+    /// <summary>구경이 맞는 탄약이 하나라도 있는지 (꺼내지 않고 확인).</summary>
+    public bool HasAmmo(string caliber)
+    {
+        foreach (UI_GridContainer container in Sources())
+            if (FindAmmoStack(container, caliber) != null) return true;
+
+        return false;
+    }
+
+    /// <summary>
     /// 탄창에 탄약을 채운다. 인벤토리에서 amount만큼 차감하고 탄창에 로드한다.
     /// </summary>
     /// <returns>실제로 장전된 탄약 수</returns>
@@ -25,7 +60,7 @@ public class InventoryAmmoService
 
         int totalLoaded = 0;
 
-        foreach (UI_GridContainer container in UI_GridContainer.PlayerCarriedContainers)
+        foreach (UI_GridContainer container in Sources())
         {
             if (totalLoaded >= amount || mag.IsFull) break;
 
@@ -50,18 +85,23 @@ public class InventoryAmmoService
         return totalLoaded;
     }
 
+    // 구경 + 호환 무기(CompatibleWeaponIds)가 모두 맞는 비어있지 않은 탄창인지. weaponId<=0이면 호환 검사 생략.
+    static bool IsUsableMag(ItemData i, string caliber, int weaponId)
+        => i is MagazineItemData m && m.caliber == caliber && !m.IsEmpty
+           && (weaponId <= 0 || m.IsCompatibleWith(weaponId));
+
     /// <summary>
     /// 인벤토리에서 구경이 맞고 잔탄이 가장 많은 탄창을 찾아 그리드에서 꺼내 반환한다.
     /// </summary>
-    public MagazineItemData FindReloadableMagazine(string weaponCaliber)
+    public MagazineItemData FindReloadableMagazine(string weaponCaliber, int weaponId = 0)
     {
         MagazineItemData best = null;
         UI_GridItem bestSlot = null;
 
-        foreach (UI_GridContainer container in UI_GridContainer.PlayerCarriedContainers)
+        foreach (UI_GridContainer container in Sources())
         {
             UI_GridItem gi = container.FindItemByPrdicate(i =>
-                i is MagazineItemData m && m.caliber == weaponCaliber && !m.IsEmpty);
+                IsUsableMag(i, weaponCaliber, weaponId));
 
             if (gi == null) continue;
 
@@ -80,11 +120,11 @@ public class InventoryAmmoService
     /// <summary>
     /// 재장전에 쓸 수 있는 탄창이 있는지만 확인한다. (FindReloadableMagazine과 달리 그리드에서 꺼내지 않는다)
     /// </summary>
-    public bool HasReloadableMagazine(string weaponCaliber)
+    public bool HasReloadableMagazine(string weaponCaliber, int weaponId = 0)
     {
-        foreach (UI_GridContainer container in UI_GridContainer.PlayerCarriedContainers)
+        foreach (UI_GridContainer container in Sources())
         {
-            if (container.FindItemByPrdicate(i => i is MagazineItemData m && m.caliber == weaponCaliber && !m.IsEmpty) != null)
+            if (container.FindItemByPrdicate(i => IsUsableMag(i, weaponCaliber, weaponId)) != null)
                 return true;
         }
 
@@ -97,7 +137,7 @@ public class InventoryAmmoService
     {
         if (mag == null) return false;
 
-        foreach (UI_GridContainer container in UI_GridContainer.PlayerCarriedContainers)
+        foreach (UI_GridContainer container in Sources())
         {
             if (container.TryAdd(mag)) return true;
         }
@@ -113,7 +153,7 @@ public class InventoryAmmoService
     {
         if (string.IsNullOrEmpty(caliber) || amount < 0) return null;
 
-        foreach (UI_GridContainer container in UI_GridContainer.PlayerCarriedContainers)
+        foreach (UI_GridContainer container in Sources())
         {
             UI_GridItem gi = FindAmmoStack(container, caliber);
             if (gi == null) continue;

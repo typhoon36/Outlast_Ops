@@ -38,6 +38,7 @@ public static class CharacterHubRouter
 
         if (inven.IsNull() == false)
         {
+            inven.ApplySceneState();   // 풀 재사용 시 이전 씬 상태가 남지 않게
             Managers.UI.OnPopupUI(inven);
         }
 

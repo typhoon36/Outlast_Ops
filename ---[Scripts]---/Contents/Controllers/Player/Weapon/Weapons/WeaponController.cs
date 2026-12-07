@@ -426,7 +426,7 @@ namespace Scripts.Contents.Controllers.Player.Weapon
         }
 
         // 내구도 93% 초과: 0도(영향 없음). 그 이하부터 0%일 때 maxDurabilitySpreadDegrees까지 선형 증가.
-        // (타르코프 기준: 내구도가 낮을수록 MOA가 커짐 -> 여기선 잼 없이 탄퍼짐 각도로만 단순화)
+        // 내구도가 낮을수록 MOA가 커짐 -> 여기선 잼 없이 탄퍼짐 각도로만 단순화
         protected float GetDurabilitySpreadDegrees()
         {
             WeaponItemData weaponData = Managers.Game.CurrentWeapon;
@@ -507,11 +507,7 @@ namespace Scripts.Contents.Controllers.Player.Weapon
 
         public virtual void StartFiring()
         {
-            // TODO(디버그): 발사 불가 원인 확인용 임시 로그. 원인 확인 후 제거.
-            Debug.Log($"[Fire] StartFiring {name} jam={_isJammed} chamber={(chamberedRound != null)} " +
-                      $"mag={(loadedMagazine != null ? $"{loadedMagazine.currentAmmoCount}/{loadedMagazine.capacity} ammoId={loadedMagazine.loadedAmmoId}" : "null")} " +
-                      $"cooldown={Time.time - _lastShotTime:F2}/{60f / tacWeaponSettings.fireRate:F2}");
-
+           
             if (_isJammed)
             {
                 Managers.UI.MakeSubItem<UI_Guide>().SetInfo("무기가 고장난 상태입니다. 재장전하세요.", Color.red);
@@ -628,10 +624,35 @@ namespace Scripts.Contents.Controllers.Player.Weapon
             return mag;
         }
 
+        /// <summary>
+        /// 지금 재장전을 시작할 수 있는지 (이미 꽉 참 / 쓸 수 있는 탄창 없음이면 false).
+        /// PlayerController가 _pendingReload를 걸기 전에 확인해, 애니만 돌고 장전이 안 되는 상황을 막는다.
+        /// </summary>
+        public virtual bool CanReload()
+        {
+            if (_isJammed) return true;   // 잼 해제는 항상 가능
+            if (loadedMagazine != null && loadedMagazine.IsFull && chamberedRound != null) return false;
+
+            WeaponItemData data = ResolveWeaponData();
+            if (data.IsNull()) return false;
+            return Managers.Game.HasReloadableMagazine(data.caliber, data.id);
+        }
+
+        // true인 동안엔 이미 가득 차 있어도 재장전 애니메이션을 재생한다. (드래그한 탄창으로 교체하는 경우)
+        protected bool _forceReload;
+
+        public void ReloadForced()
+        {
+            _forceReload = true;
+            try { Reload(); }
+            finally { _forceReload = false; }
+        }
+
         public virtual void Reload()
         {
             // 잼 상태가 아니고, 이미 탄창/약실이 꽉 차있으면 재장전할 필요 없음.
-            if (!_isJammed && loadedMagazine != null && loadedMagazine.IsFull && chamberedRound != null) return;
+            // (탄창 유무는 PlayerController가 CanReload()로 시작 전에 확인한다)
+            if (!_forceReload && !_isJammed && loadedMagazine != null && loadedMagazine.IsFull && chamberedRound != null) return;
 
             PlayCharacterWeaponAnimation(chamberedRound == null
                ? FpsUtil.anim_ReloadEmpty._hash
@@ -678,7 +699,7 @@ namespace Scripts.Contents.Controllers.Player.Weapon
             WeaponItemData weaponData = ResolveWeaponData();
             if (weaponData.IsNull()) return;
 
-            MagazineItemData newMag = Managers.Game.FindReloadableMagazine(weaponData.caliber);
+            MagazineItemData newMag = Managers.Game.FindReloadableMagazine(weaponData.caliber, weaponData.id);
             if (newMag == null) return; // 쓸 수 있는 탄창 없음
 
             MagazineItemData oldMag = DetachMagazine();

@@ -431,7 +431,7 @@ public class UI_ItemDetailPopup : UI_Popup
         const float ErgonomicsGaugeMax = 100f;
         const float RecoilGaugeMax = 200f; // %
 
-        // 현재 장착 중인 무기(자기 자신 제외)와 비교 마커 표시 - 타르코프의 "장착 전/후" 비교와 동일한 역할.
+        // 현재 장착 중인 무기(자기 자신 제외)와 비교 마커 표시 - "장착 전/후" 비교와 동일한 역할.
         WeaponItemData equipped = (Managers.Game.CurrentWeapon != null && Managers.Game.CurrentWeapon != weapon)
             ? Managers.Game.CurrentWeapon : null;
 
@@ -543,7 +543,7 @@ public class UI_ItemDetailPopup : UI_Popup
                 break;
 
             case ArmorItemData armor:
-                // 같은 부위에 이미 장착된 방어구(자기 자신 제외)와 비교 - 타르코프의 "장착중 항목과 비교"에 대응.
+                // 같은 부위에 이미 장착된 방어구(자기 자신 제외)와 비교 - "장착중 항목과 비교"에 대응.
                 ArmorItemData equippedArmor = (Managers.Game.CurrentArmor.TryGetValue(armor.armorType, out ArmorItemData eqArmor) && eqArmor != armor)
                     ? eqArmor : null;
 

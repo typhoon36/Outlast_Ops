@@ -33,18 +33,19 @@ public static class InventoryGridTransfer
         UI_GridContainer stashGrid,
         Action<ItemData, UI_GridContainer, UI_GridItem> equipItem,
         Action<UseItemData, UI_GridContainer> useItem,
-        Action saveInventory)
+        Action saveInventory,
+        Func<ItemData, bool> storeLoot = null)   // 루팅 아이템 보관 방식 (레이드: 소지 그리드)
     {
         if (source == lootGrid)
         {
-            if (stashGrid != null && stashGrid.TryAdd(item))
+            bool stored = storeLoot != null ? storeLoot(item) : (stashGrid != null && stashGrid.TryAdd(item));
+            if (stored)
             {
-                Managers.Game.Stats.OnItemLooted(item);   // isFoundInRaid 설정 + 최초 획득 경험치
+                Managers.Game.Stats.OnItemLooted(item);
                 RemoveFromContainer(lootGrid, item);
                 saveInventory();
                 return QuickMoveResult.Handled;
             }
-
             return QuickMoveResult.StashFull;
         }
 

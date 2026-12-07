@@ -7646,12 +7646,12 @@ CharacterController:
   m_Enabled: 1
   serializedVersion: 3
   m_Height: 1.5
-  m_Radius: 0.45
+  m_Radius: 0.4
   m_SlopeLimit: 45
   m_StepOffset: 0.35
   m_SkinWidth: 0.08
   m_MinMoveDistance: 0.001
-  m_Center: {x: 0, y: 1.3, z: 0}
+  m_Center: {x: 0, y: 1.2, z: 0}
 --- !u!82 &274717626186537004
 AudioSource:
   m_ObjectHideFlags: 0
@@ -7762,7 +7762,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ConcussionAudio
   _ringClip: {fileID: 8300000, guid: c7117f8a8767be24aaa457dc1ae3a0b8, type: 3}
-  _ringVolume: 0.5
+  _ringVolume: 0.4997
   _muffledCutoff: 800
 --- !u!114 &4700465278137501075
 MonoBehaviour:
@@ -10208,7 +10208,7 @@ Transform:
   m_GameObject: {fileID: 3239050671920600505}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: 0, z: -0.063}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

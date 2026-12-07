@@ -96,6 +96,18 @@ public class UI_NumberCheckPopup : UI_Popup
     }
 
     /// <summary>
+    /// 최대 개수를 직접 지정해 세팅 (Ctrl+드래그 개수 지정 이동에서 사용 — UI_GridContainer / UI_GridItem)
+    /// 이동은 스택 전체(maxCount)까지 선택할 수 있다.
+    /// </summary>
+    public void SetInfo(int maxCount, Action<int> onClickYesButton)
+    {
+        _onClickYesButton = onClickYesButton;
+        itemMaxCount = Mathf.Max(1, maxCount);
+
+        RefreshUI();
+    }
+
+    /// <summary>
     /// 마이너스 버튼
     /// </summary>
     void OnClickMinusButton()

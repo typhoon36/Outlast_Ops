@@ -122,9 +122,17 @@ MonoBehaviour:
   - itemId: 8012
     maxStock: -1
     maxBuyLimit: -1
+  - itemId: 6007
+    maxStock: -1
+    maxBuyLimit: -1
   buysAnyItem: 1
   buyableItemTypes: 
   isFence: 0
+  fenceMinOfferCount: 6
+  fenceMaxOfferCount: 10
+  fenceMinCondition: 0.25
+  fenceMaxCondition: 0.85
+  fenceUsedItemWeight: 3
   canRepair: 1
   canInsure: 0
   repairCostMultiplier: 1

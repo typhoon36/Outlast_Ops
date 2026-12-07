@@ -249,7 +249,7 @@ public partial class UI_ShopPopup
 
     bool TryPlacePurchased(System.Collections.Generic.List<UI_GridContainer> targets, bool useStash, ItemData purchased)
     {
-        // 타르코프처럼 구매한 아이템은 스태시로 들어간다. 스태시 그리드가 없을 때만 휴대 그리드를 쓴다.
+        // 구매한 아이템은 스태시로 들어간다. 스태시 그리드가 없을 때만 휴대 그리드를 쓴다.
         foreach (UI_GridContainer container in targets)
         {
             if (!container.TryAdd(purchased)) continue;

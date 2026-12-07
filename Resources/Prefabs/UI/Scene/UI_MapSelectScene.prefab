@@ -32,8 +32,8 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 6027636501224674480}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
+  m_AnchorMin: {x: 1, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 20, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -3099,15 +3099,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UI_GridContainer
   _cols: 10
   _rows: 4
-  _cellSize: 64
+  _cellSize: 128
   _cellSpacing: 2
   _cellImagePrefab: {fileID: 171594256474448856, guid: 713f0e1fa31c9c447a6d5ea567d11508, type: 3}
   _gridItemPrefab: {fileID: 3007325392210387421, guid: cbf1077c007e8f848b506c7d69d52bf3, type: 3}
   _anchorVisual: {fileID: 0}
   _highlightOk: {r: 0.2, g: 0.8, b: 0.2, a: 0.35}
   _highlightFail: {r: 0.8, g: 0.2, b: 0.2, a: 0.35}
-  IsCarriedByPlayer: 0
-  isRiskContainer: 0
+  IsCarriedByPlayer: 1
+  isRiskContainer: 1
   isSecureContainer: 0
   restrictToQuestItems: 0
   isLootSource: 0
@@ -8067,7 +8067,7 @@ GameObject:
   m_Icon: {fileID: -5442936267250999957, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &3622367332338527695
 RectTransform:
   m_ObjectHideFlags: 0
@@ -9768,15 +9768,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UI_GridContainer
   _cols: 10
   _rows: 4
-  _cellSize: 64
+  _cellSize: 128
   _cellSpacing: 2
   _cellImagePrefab: {fileID: 171594256474448856, guid: 713f0e1fa31c9c447a6d5ea567d11508, type: 3}
   _gridItemPrefab: {fileID: 3007325392210387421, guid: cbf1077c007e8f848b506c7d69d52bf3, type: 3}
   _anchorVisual: {fileID: 0}
   _highlightOk: {r: 0.2, g: 0.8, b: 0.2, a: 0.35}
   _highlightFail: {r: 0.8, g: 0.2, b: 0.2, a: 0.35}
-  IsCarriedByPlayer: 0
-  isRiskContainer: 0
+  IsCarriedByPlayer: 1
+  isRiskContainer: 1
   isSecureContainer: 0
   restrictToQuestItems: 0
   isLootSource: 0
@@ -11879,7 +11879,7 @@ GameObject:
   m_Icon: {fileID: -5442936267250999957, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &6054902437449261840
 RectTransform:
   m_ObjectHideFlags: 0
@@ -12740,8 +12740,8 @@ MonoBehaviour:
   _anchorVisual: {fileID: 0}
   _highlightOk: {r: 0.2, g: 0.8, b: 0.2, a: 0.35}
   _highlightFail: {r: 0.8, g: 0.2, b: 0.2, a: 0.35}
-  IsCarriedByPlayer: 0
-  isRiskContainer: 0
+  IsCarriedByPlayer: 1
+  isRiskContainer: 1
   isSecureContainer: 0
   restrictToQuestItems: 0
   isLootSource: 0
@@ -15176,7 +15176,7 @@ GameObject:
   m_Icon: {fileID: -5442936267250999957, guid: 0000000000000000d000000000000000, type: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &8820546329342619726
 RectTransform:
   m_ObjectHideFlags: 0
@@ -21047,7 +21047,7 @@ RectTransform:
   m_Father: {fileID: 119624868823109056}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 10, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -23199,7 +23199,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UI_GridContainer
   _cols: 10
   _rows: 4
-  _cellSize: 64
+  _cellSize: 128
   _cellSpacing: 2
   _cellImagePrefab: {fileID: 171594256474448856, guid: 713f0e1fa31c9c447a6d5ea567d11508, type: 3}
   _gridItemPrefab: {fileID: 3007325392210387421, guid: cbf1077c007e8f848b506c7d69d52bf3, type: 3}
@@ -23208,7 +23208,7 @@ MonoBehaviour:
   _highlightFail: {r: 0.8, g: 0.2, b: 0.2, a: 0.35}
   IsCarriedByPlayer: 0
   isRiskContainer: 0
-  isSecureContainer: 0
+  isSecureContainer: 1
   restrictToQuestItems: 0
   isLootSource: 0
 --- !u!114 &5426818684838828874

@@ -63,8 +63,7 @@ public class UI_GridContainer : MonoBehaviour, IDropHandler
     public static readonly List<UI_GridContainer> PlayerCarriedContainers = new List<UI_GridContainer>();
     [SerializeField] bool isRiskContainer = false; // 미션 실패 시 내용물 손실 대상 (백팩에만 체크)
     public static readonly List<UI_GridContainer> RiskContainers = new List<UI_GridContainer>();
-    [SerializeField] bool isSecureContainer = false; // 시큐어 컨테이너 - 사망해도 내용물이 절대 손실되지 않음
-                                                     // (타르코프의 알파/베타/감마 컨테이너 대응). isRiskContainer와
+    [SerializeField] bool isSecureContainer = false; // 시큐어 컨테이너 - 사망해도 내용물이 절대 손실되지 않음 isRiskContainer와
                                                      // 동시에 켜면 안 되며, MissionManager는 이 목록을 아예 순회하지 않는다.
     public static readonly List<UI_GridContainer> SecureContainers = new List<UI_GridContainer>();
     public bool IsSecureContainer => isSecureContainer;
@@ -87,35 +86,31 @@ public class UI_GridContainer : MonoBehaviour, IDropHandler
         if (isRiskContainer && isSecureContainer)
             Debug.LogWarning($"[UI_GridContainer] '{name}': isRiskContainer와 isSecureContainer가 동시에 켜져 있습니다. " +
                               "시큐어 컨테이너는 절대 손실되면 안 되므로 둘 중 하나만 선택하세요.");
+
+
+        // 손실/보호/퀘스트 컨테이너는 비활성(인벤토리를 닫은 풀링 상태)이어도 등록돼 있어야 한다.
+        // (OnEnable/OnDisable에 두면 인벤토리를 닫은 채 사망했을 때 목록이 비어 아무것도 지워지지 않는다)
+        if (isRiskContainer && !RiskContainers.Contains(this)) RiskContainers.Add(this);
+        if (isSecureContainer && !SecureContainers.Contains(this)) SecureContainers.Add(this);
+        if (restrictToQuestItems && !QuestItemContainers.Contains(this)) QuestItemContainers.Add(this);
     }
 
     void OnEnable()
     {
+        // 재장전 등에서 "지금 활성인 소지 그리드"만 보도록 활성 상태에 맞춰 등록
         if (IsCarriedByPlayer)
         {
             PlayerCarriedContainers.Add(this);
-        }
-
-        if (isRiskContainer)
-        {
-            RiskContainers.Add(this);
-        }
-
-        if (isSecureContainer)
-        {
-            SecureContainers.Add(this);
-        }
-
-        if (restrictToQuestItems)
-        {
-            QuestItemContainers.Add(this);
         }
     }
 
     void OnDisable()
     {
         PlayerCarriedContainers.Remove(this);
+    }
 
+    void OnDestroy()
+    {
         RiskContainers.Remove(this);
 
         SecureContainers.Remove(this);
@@ -359,6 +354,13 @@ public class UI_GridContainer : MonoBehaviour, IDropHandler
     /// </summary>
     void TryPlaceDraggedItem(UI_GridItem draggedItem, Vector2Int cell)
     {
+        // Ctrl+드래그: 몇 개를 옮길지 묻는다. (스태시/인벤토리/루팅 그리드 공통 경로)
+        if (draggedItem.IsSplitMoveRequested)
+        {
+            RequestSplitMove(draggedItem, cell);
+            return;
+        }
+
         ItemData item = draggedItem.Item;
         int width = draggedItem.EffectiveWidth;
         int height = draggedItem.EffectiveHeight;
@@ -369,8 +371,25 @@ public class UI_GridContainer : MonoBehaviour, IDropHandler
             return;
         }
 
-        bool rotated = draggedItem.IsRotated;
+        MoveWholeItem(draggedItem, cell, draggedItem.IsRotated);
+
+        // 실패 시 DraggingItem을 유지해 UI_GridItem.OnEndDrag가 원위치로 복귀시킨다.
+        DraggingItem = null;
+    }
+
+    /// <summary>
+    /// 아이템 스택 전체를 이 컨테이너의 지정 칸으로 옮긴다. (호출 전에 CanPlace를 통과해야 한다)
+    /// </summary>
+    void MoveWholeItem(UI_GridItem draggedItem, Vector2Int cell, bool rotated)
+    {
+        ItemData item = draggedItem.Item;
         UI_GridContainer source = draggedItem.Container;
+
+        // 드래그 중 R키로 돌렸더라도 그리드에 기록된 점유 칸(원래 회전) 기준으로 해제해야 한다.
+        // (빠뜨리면 회전한 채 옮길 때 엉뚱한 칸이 해제되거나 점유가 남는다)
+        draggedItem.RestoreRotationForRemoval();
+        int oldWidth = draggedItem.EffectiveWidth;
+        int oldHeight = draggedItem.EffectiveHeight;
 
         // 기존 컨테이너에서 제거 후 이 컨테이너에 추가
         if (source != null && source != this)
@@ -379,7 +398,7 @@ public class UI_GridContainer : MonoBehaviour, IDropHandler
         }
         else if (source == this && _placed.TryGetValue(draggedItem, out Vector2Int oldPosition))
         {
-            SetOccupied(oldPosition.x, oldPosition.y, width, height, false);
+            SetOccupied(oldPosition.x, oldPosition.y, oldWidth, oldHeight, false);
             _placed.Remove(draggedItem);
             Destroy(draggedItem.gameObject);
         }
@@ -388,10 +407,71 @@ public class UI_GridContainer : MonoBehaviour, IDropHandler
             Managers.Game.Stats.OnItemLooted(item);   // isFoundInRaid 설정 + 최초 획득 경험치
 
         AddItem(item, cell.x, cell.y, rotated);
-
-        // 실패 시 DraggingItem을 유지해 UI_GridItem.OnEndDrag가 원위치로 복귀시킨다.
-        DraggingItem = null;
     }
+
+    #region ── 개수 지정 이동(Ctrl+드래그) ────────────────────────────────────────────
+    /// <summary>
+    /// Ctrl+드래그로 빈 칸에 놓았을 때: 놓을 수 있는 자리면 개수 선택 팝업을 띄운다.
+    /// DraggingItem을 비우지 않으므로 OnEndDrag가 원본을 원래 칸으로 되돌리고, 실제 이동은 확인 시점에 일어난다.
+    /// 다른 아이템 위(스택 병합 대상 포함)는 여기서 처리하지 않는다. 병합은 UI_GridItem.OnGridItemDropped가 담당.
+    /// </summary>
+    void RequestSplitMove(UI_GridItem draggedItem, Vector2Int cell)
+    {
+        ItemData item = draggedItem.Item;
+        bool rotated = draggedItem.IsRotated;
+
+        // 원본이 제자리에 남으므로 ignore 없이 검사한다 (자기 칸에는 분할 배치 불가)
+        if (!CanPlace(draggedItem.EffectiveWidth, draggedItem.EffectiveHeight, cell.x, cell.y, null, item)) return;
+
+        UI_NumberCheckPopup popup = Managers.UI.ShowPopupUI<UI_NumberCheckPopup>();
+        popup?.SetInfo(item.itemCount, count => ConfirmSplitMove(draggedItem, cell, rotated, count));
+    }
+
+    /// <summary>
+    /// 개수 선택 확인: count가 스택 전체면 일반 이동, 일부면 복제본을 만들어 이 칸에 배치하고 원본에서 차감한다.
+    /// 팝업이 떠 있는 동안 상태가 바뀌었을 수 있어 실행 시점에 다시 검증한다.
+    /// </summary>
+    void ConfirmSplitMove(UI_GridItem draggedItem, Vector2Int cell, bool rotated, int count)
+    {
+        if (this == null || draggedItem == null) return;
+
+        UI_GridContainer source = draggedItem.Container;
+        if (source == null || !source._placed.ContainsKey(draggedItem)) return;
+
+        ItemData item = draggedItem.Item;
+        if (count <= 0 || count > item.itemCount) return;
+
+        int width = rotated ? item.gridHeight : item.gridWidth;
+        int height = rotated ? item.gridWidth : item.gridHeight;
+        bool isWholeStack = count == item.itemCount;
+
+        // 전체 이동은 자기 원래 칸을 무시, 일부 이동은 원본이 남으므로 무시하지 않는다
+        if (!CanPlace(width, height, cell.x, cell.y, isWholeStack ? draggedItem : null, item))
+        {
+            Managers.UI.MakeSubItem<UI_Guide>().SetInfo("공간이 부족합니다!", Color.yellow);
+            return;
+        }
+
+        if (isWholeStack)
+        {
+            MoveWholeItem(draggedItem, cell, rotated);
+            return;
+        }
+
+        // 복제 전에 처리해야 복제본도 isFoundInRaid가 true로 복사된다 (경험치는 아이템당 1회만 지급)
+        if (source.IsLootSource && !IsLootSource)
+            Managers.Game.Stats.OnItemLooted(item);
+
+        ItemData clone = item.ItemClone();
+        if (clone == null) return;
+        clone.itemCount = count;
+
+        item.itemCount -= count;
+        draggedItem.RefreshUI();
+
+        AddItem(clone, cell.x, cell.y, rotated); // 추가 이벤트가 무게 캐시를 무효화한다
+    }
+    #endregion
 
     #region ── 맞교환(Swap) ──────────────────────────────────────────────────────────
     /// <summary>드래그 중인 아이템을 이 칸에 놓았을 때 맞교환이 가능한지(하이라이트 표시용).</summary>

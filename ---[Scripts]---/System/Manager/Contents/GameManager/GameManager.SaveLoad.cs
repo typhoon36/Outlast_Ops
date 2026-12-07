@@ -13,7 +13,6 @@ public partial class GameManager
 
     /// <summary>
     /// 모든 저장된 닉네임을 가져옵니다.
-    /// TODO(구조): 현재 서버가 없어 저장된 닉네임이 1개뿐이므로 이 메서드 제거 여부 검토
     /// </summary>
     public IEnumerable<string> GetAllSavedNicknames()
     {
@@ -60,6 +59,7 @@ public partial class GameManager
         // List -> Dictionary 복원, 인벤토리 복원
         GameStateRestorer.RestoreCollections(this, data);
         GameStateRestorer.RestoreInventoryItems(Inventory, data);
+        GameStateRestorer.RestoreQuickSlots(data);   // 인벤토리 복원 뒤에 퀵슬롯을 실제 아이템에 다시 연결
 
         // 로드된 데이터로 교체
         SaveData = data;

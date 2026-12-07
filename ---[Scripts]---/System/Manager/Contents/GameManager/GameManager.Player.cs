@@ -52,6 +52,32 @@ public partial class GameManager
     }
     #endregion
 
+    #region ================ 레이드 월드 정리 =========================================================
+    /// <summary>
+    /// 탈출 성공 시 월드를 정리한다: 몬스터 스폰 중단, 남은 몬스터 제거, 플레이어 오브젝트 제거.
+    /// 플레이어는 다음 레이드 GameScene.Init()에서 랜덤 스폰 위치에 새로 만들어진다.
+    /// </summary>
+    public void ClearRaidWorld()
+    {
+        // 스포너가 더 이상 몬스터를 만들지 못하게 한다 (Update의 리필 루프 정지)
+        foreach (MonsterSpawningPool pool in Object.FindObjectsByType<MonsterSpawningPool>())
+        {
+            pool.StopAllCoroutines();
+            pool.enabled = false;
+        }
+
+        // 몬스터(살아있는 개체와 시체 모두) 제거
+        foreach (MonsterHealth monster in Object.FindObjectsByType<MonsterHealth>())
+            Object.Destroy(monster.gameObject);
+
+        if (_player != null)
+            Object.Destroy(_player);
+
+        _player = null;
+        _downCheckController = null;
+    }
+    #endregion
+
     #region ================ 피격 / 사망 =========================================================
     public HealthService.AttackResult OnAttacked(DamageInfo info, float armorClass = 0f, float? bluntThroughput = null)
     {
@@ -114,7 +140,7 @@ public partial class GameManager
 
         controller.State = Define.State.Die;
 
-        // 타르코프처럼 다른 소리는 모두 멈추고 사망 BGM(BGM2)만 재생한다.
+        // 다른 소리는 모두 멈추고 사망 BGM(BGM2)만 재생한다.
         Managers.Sound.PlayDeathBgm();
 
         // 손실 요약 팝업과 이후 처리는 MissionManager가 담당한다.

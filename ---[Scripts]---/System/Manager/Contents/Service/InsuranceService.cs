@@ -156,7 +156,7 @@ public class InsuranceService
             Debug.Log(msg);
         }
 
-        // 2) Mailbox 수령 만료 처리 (영구 소실 - 타르코프와 동일)
+        // 2) Mailbox 수령 만료 처리 (영구 소실)
         for (int i = _mailbox.Count - 1; i >= 0; i--)
         {
             InsuranceEntry entry = _mailbox[i];

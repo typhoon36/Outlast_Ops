@@ -154,8 +154,9 @@ public class InventoryService
     #region 위임: 탄약 / 탄창
 
     public int LoadMagazine(MagazineItemData mag, string ammoCaliber, int amount) => _ammo.LoadMagazine(mag, ammoCaliber, amount);
-    public MagazineItemData FindReloadableMagazine(string weaponCaliber) => _ammo.FindReloadableMagazine(weaponCaliber);
-    public bool HasReloadableMagazine(string weaponCaliber) => _ammo.HasReloadableMagazine(weaponCaliber);
+    public MagazineItemData FindReloadableMagazine(string weaponCaliber, int weaponId = 0) => _ammo.FindReloadableMagazine(weaponCaliber, weaponId);
+    public bool HasReloadableMagazine(string weaponCaliber, int weaponId = 0) => _ammo.HasReloadableMagazine(weaponCaliber, weaponId);
+    public bool HasAmmo(string caliber) => _ammo.HasAmmo(caliber);
     public bool ReturnMagazineToInventory(MagazineItemData mag) => _ammo.ReturnMagazineToInventory(mag);
     public AmmoItemData ConsumeAmmo(string caliber, int amount) => _ammo.ConsumeAmmo(caliber, amount);
 

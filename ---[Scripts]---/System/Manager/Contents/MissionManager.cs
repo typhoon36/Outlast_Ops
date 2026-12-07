@@ -84,6 +84,7 @@ public static class MissionManager
         int goldGained = RaidStats.GoldGained;
 
         State = RaidState.Extracted;
+        Managers.Game.ClearRaidWorld();   // 팝업이 떠 있는 동안 몬스터가 스폰/공격하지 못하게 정리
         QuestManager.NotifyExtractSuccess();
         QuestManager.NotifyRaidEnded(RaidState.Extracted);
 
@@ -116,7 +117,7 @@ public static class MissionManager
         {
             if (Mode == RaidMode.Scav)
             {
-                Managers.Game.Scav.EndScavRaid();
+                Managers.Game.Scav.EndScavRaid(true);   // 탈출 성공: 소지품을 스태시로 이관
                 Managers.Game.FenceReputation += GameManager.FENCE_REP_BONUS_SCAV_EXTRACT;
             }
 
@@ -194,7 +195,7 @@ public static class MissionManager
             Managers.Game.FenceReputation += TraderService.FENCE_REP_PENALTY_SCAV_DEATH;
         }
 
-        // 사망/실종/포기 후에는 모든 부위가 30% 체력으로 돌아온다. (타르코프 방식, 치료 화면에서 이미 적용했다면 건너뜀)
+        // 사망/실종/포기 후에는 모든 부위가 30% 체력으로 돌아온다. (치료 화면에서 이미 적용했다면 건너뜀)
         if (Mode != RaidMode.Scav)
         {
             EnsurePostDeathHealth();
@@ -227,7 +228,7 @@ public static class MissionManager
         if (Mode == RaidMode.Scav)
             Managers.Game.Scav.EndScavRaid();
 
-        // 사망/실종/포기 후에는 모든 부위가 30% 체력으로 돌아온다. (타르코프 방식, 치료 화면에서 이미 적용했다면 건너뜀)
+        // 사망/실종/포기 후에는 모든 부위가 30% 체력으로 돌아온다. (치료 화면에서 이미 적용했다면 건너뜀)
         if (Mode != RaidMode.Scav)
         {
             EnsurePostDeathHealth();

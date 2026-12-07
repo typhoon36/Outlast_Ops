@@ -21,7 +21,7 @@ public class MagazineItemData : ItemData
     public List<string> compatibleItemNames = new List<string>(); // "호환 가능한 물품" 드롭다운 목록
 
     // 호환 무기 개별 화이트리스트(옵션). 비어있으면 caliber 일치만으로 장착 가능(기존 동작과 동일, 회귀 없음).
-    // 타르코프처럼 "구경은 같아도 이 무기엔 안 맞는 탄창" 표현용 (예: AK 계열 전용 탄창).
+    // "구경은 같아도 이 무기엔 안 맞는 탄창" 표현용
     public List<int> compatibleWeaponIds = new List<int>();
 
     [NonSerialized] public GameObject charEquipment;

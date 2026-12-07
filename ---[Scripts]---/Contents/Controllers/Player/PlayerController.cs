@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using KINEMATION.KShooterCore.Runtime;
 using KINEMATION.KShooterCore.Runtime.Camera;
@@ -54,36 +55,35 @@ namespace Scripts.Controller.Player
         public const int WeaponSlotCount = 3;
         readonly List<int> _ownedScratch = new List<int>(WeaponSlotCount);
         int _lastOwnedSignature = int.MinValue;
-
-
         protected int _quickDrawWeaponIndex;
         protected bool _quickDrawPistol;
         protected bool _isAiming;
+        protected bool _hasActiveAction;
+        protected bool _pendingReload;
 
         protected Animator _animator;
         protected AudioSource _audioSource;
         protected PlayerProceduralAnimation _proceduralAnimation;
         protected FPSCameraAnimator _fpsCamera;
 
-        protected bool _hasActiveAction;
-        protected bool _pendingReload;
-
         public Define.State State = Define.State.Idle;
         public IReadOnlyList<WeaponController> Weapons => _weapons;
-
         public int ActiveWeaponIndex => _activeWeaponIndex;
 
         #region Events
         // 무기
-        public static event System.Action<int> OnActiveWeaponChanged;
+        public static event Action<int> OnActiveWeaponChanged;
 
         //상호작용 events
-        public static event System.Action<float> OnInteractProgress;
+        public static event Action<float> OnInteractProgress;
         public static event System.Action OnInteractCanceled;
-        public static event System.Action<bool> OnInteractNear;
-        public static event System.Action<string, string> OnInteractFocusSingle;
-        public static event System.Action<IReadOnlyList<string>, int> OnInteractFocusMulti;
-        public static event System.Action OnInteractUnfocus;
+        public static event Action<bool> OnInteractNear;
+        public static event Action<string, string> OnInteractFocusSingle;
+        public static event Action<IReadOnlyList<string>, int> OnInteractFocusMulti;
+        public static event Action OnInteractUnfocus;
+
+        // 재장전 애니메이션이 끝난 뒤 실행할 실제 급탄 동작 (null이면 ReloadWeapon())
+        Action _pendingReloadAction;
         #endregion
 
         public void OnActionStarted()
@@ -96,12 +96,17 @@ namespace Scripts.Controller.Player
         {
             _hasActiveAction = false;
 
+            // 재장전은 애니메이션이 끝난 시점에 실제로 반영된다.
+            // (R키/인벤토리 재장전 공통)
             if (_pendingReload)
             {
                 _pendingReload = false;
-                GetActiveWeapon().ReloadWeapon();
-            }
+                Action apply = _pendingReloadAction;
+                _pendingReloadAction = null;
 
+                if (apply != null) apply();
+                else GetActiveWeapon().ReloadWeapon();
+            }
         }
 
         public override KShooterWeapon GetActiveShooterWeapon()
@@ -291,6 +296,7 @@ namespace Scripts.Controller.Player
 
         void Update()
         {
+            UnityEngine.Profiling.Profiler.BeginSample("PC.DebugLog");
             // TODO(디버그): 클릭 시 발사 경로를 막는 조건 확인용 임시 로그. 원인 확인 후 제거.
             if (_input != null && _input.FireHeld != _dbgFireHeld)
             {
@@ -301,20 +307,26 @@ namespace Scripts.Controller.Player
                               $"weapons={(_weapons != null ? _weapons.Count : -1)} active={_activeWeaponIndex} " +
                               $"primary={(GetPrimaryWeapon() != null ? $"{GetPrimaryWeapon().name} isFiring={GetPrimaryWeapon().IsFiring}" : "null")}");
             }
+            UnityEngine.Profiling.Profiler.EndSample();
 
             // 메뉴가 열려 있어도 월드 시간은 계속 흐른다 (Time.timeScale로 멈추지 않음. 멀티플레이 대비).
             // 대신 플레이어의 조작 입력만 막는다. 인벤토리와 달리 메뉴는 이동/조준/사격/상호작용을 모두 막는다.
             bool menuOpen = InputBlockedByMenu;
             if (menuOpen) BlockInputForMenu();
 
+            UnityEngine.Profiling.Profiler.BeginSample("PC.Sync");
             SyncEquippedWeapons();
+            UnityEngine.Profiling.Profiler.EndSample();
 
+            UnityEngine.Profiling.Profiler.BeginSample("PC.Aim");
             UpdateAiming();
             UpdateAimPoint();
             UpdateCurveAnimIntensity(_weaponSettings.idleIntensity, FpsUtil.anim_IdleIntensity);
             UpdateCurveAnimIntensity(_weaponSettings.walkIntensity, FpsUtil.anim_WalkIntensity);
+            UnityEngine.Profiling.Profiler.EndSample();
 
             //카메라
+            UnityEngine.Profiling.Profiler.BeginSample("PC.Look");
             _look.UpdateFreeLook(!menuOpen && _input.FreeLookHeld);
             if (!Managers.Cursor.IsCursorFree)
             {
@@ -322,25 +334,55 @@ namespace Scripts.Controller.Player
             }
             _look.UpdateLean(menuOpen ? 0f : _input.LeanInput);
             _look.SyncCameraLook();
+            UnityEngine.Profiling.Profiler.EndSample();
 
             //움직임
+            UnityEngine.Profiling.Profiler.BeginSample("PC.Move");
             _motor.SetSprintWanted(!menuOpen && _input.SprintHeld);
             _motor.UpdateMove(menuOpen ? Vector2.zero : _input.MoveInput);
+            UnityEngine.Profiling.Profiler.EndSample();
 
             //총기
+            UnityEngine.Profiling.Profiler.BeginSample("PC.Fire");
             if (!Managers.Cursor.IsCursorFree)
             {
                 HandleFiring();
             }
+            UnityEngine.Profiling.Profiler.EndSample();
 
             if (!menuOpen)
             {
+                UnityEngine.Profiling.Profiler.BeginSample("PC.OneShot");
                 HandleOneShotActions();
+                UnityEngine.Profiling.Profiler.EndSample();
+
+                UnityEngine.Profiling.Profiler.BeginSample("PC.Interact");
                 HandleInteraction();
+                UnityEngine.Profiling.Profiler.EndSample();
 
                 //퀵슬롯
+                UnityEngine.Profiling.Profiler.BeginSample("PC.QuickSlot");
                 HandleQuickSlotHotkeys();
+                UnityEngine.Profiling.Profiler.EndSample();
             }
+            else
+            {
+                // 메뉴/인벤토리가 열린 동안은 HandleInteraction()이 돌지 않아 마지막 "문/시체" 문구가 남는다.
+                ClearInteractFocus();
+            }
+        }
+
+        // 마지막으로 보낸 포커스 UI를 한 번만 정리한다.
+        void ClearInteractFocus()
+        {
+            if (!_wasFocused) return;
+
+            _wasFocused = false;
+            _multiOptionTarget = null;
+            _selectedOptionIndex = 0;
+
+            OnInteractNear?.Invoke(false);
+            OnInteractUnfocus?.Invoke();
         }
 
         // 메뉴가 열려 있는 동안: 사격 중지, 진행 중인 홀드 상호작용 취소,
@@ -420,6 +462,41 @@ namespace Scripts.Controller.Player
             else if (!_input.FireHeld && weapon.IsFiring) weapon.StopFiring();
         }
 
+        /// <summary>손에 든 무기인지 (인벤토리 UI가 재장전을 애니메이션으로 처리할지 판단용)</summary>
+        public bool IsActiveWeapon(WeaponController weapon)
+        {
+            return weapon != null && !_isUnarmed && GetActiveWeapon() == weapon;
+        }
+
+        /// <summary>
+        /// 재장전을 요청한다. 애니메이션을 먼저 재생하고, 끝나는 시점(OnActionEnded)에 실제 급탄이 반영된다.
+        /// </summary>
+        /// <param name="applyOnEnd">끝난 뒤 실행할 동작. null이면 인벤토리에서 탄창/탄약을 찾아 급탄(ReloadWeapon).</param>
+        /// <param name="force">이미 가득 찼어도 애니메이션을 재생한다. (드래그한 탄창으로 교체할 때)</param>
+        public bool RequestReload(System.Action applyOnEnd = null, bool force = false)
+        {
+            if (_hasActiveAction || _quickDrawPistol || _isUnarmed)
+            {
+                Managers.UI.MakeSubItem<UI_Guide>().SetInfo("지금은 재장전할 수 없습니다.", Color.red);
+                return false;
+            }
+
+            WeaponController weapon = GetActiveWeapon();
+            if (weapon == null) return false;
+
+            if (applyOnEnd == null && !weapon.CanReload())
+            {
+                Managers.UI.MakeSubItem<UI_Guide>().SetInfo("재장전할 탄창/탄약이 없습니다.", Color.red);
+                return false;
+            }
+
+            _pendingReload = true;
+            _pendingReloadAction = applyOnEnd;
+
+            if (force) weapon.ReloadForced();
+            else weapon.Reload();
+            return true;
+        }
 
         void HandleOneShotActions()
         {
@@ -428,11 +505,7 @@ namespace Scripts.Controller.Player
             if (_input.ReloadPressed)
             {
                 _input.ConsumeReload();
-                if (!blocked)
-                {
-                    _pendingReload = true;
-                    GetActiveWeapon().Reload();
-                }
+                if (!blocked) RequestReload();
             }
 
             if (_input.InspectPressed)

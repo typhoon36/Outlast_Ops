@@ -220,7 +220,15 @@ public class UI_SettingPopup : UI_Popup
     void BuildKeyBindRows()
     {
         Transform content = Obj(Gameobjects.KeybindListContent)?.transform;
-        if (content.IsNull() || _keyBinding.IsReady == false) return;
+        if (content.IsNull())
+        {
+            Debug.LogWarning("[UI_SettingPopup] KeybindListContent를 찾지 못했습니다. 프리팹의 오브젝트 이름을 확인하세요.");
+            return;
+        }
+
+        // 플레이어가 없는 씬(스태시/타이틀)에서도 목록이 만들어지도록 필요하면 여기서 초기화한다.
+        // 실패하면 이유는 EnsureReady()가 경고 로그로 남긴다.
+        if (_keyBinding.EnsureReady() == false) return;
 
         foreach (var action in _keyBinding.GetAllActions())
         {

@@ -61,7 +61,7 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
     #endregion
 
     /// 권총집엔 권총만, 주무기1/2엔 권총이 아닌 무기만 장착 가능.
-    /// 장착된 무기가 있으면: 호환 탄창 -> 탄창 장착, 호환 탄약 -> 리볼버 실린더 장전.
+    /// 장착된 무기가 있으면: 호환 탄창 -> 탄창 장착, 호환 탄약 -> 리볼버 실린더/샷건 튜브 장전.
     public bool CanAccept(ItemData incoming)
     {
         if (incoming is WeaponItemData weapon)
@@ -77,7 +77,17 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
         if (incoming is MagazineItemData mag) return equipped.CanAttachMag(mag);
 
         if (incoming is AmmoItemData ammo)
-            return equipped.IsRevolver && !equipped.IsCylinderFull && equipped.CanLoadCylinder(ammo);
+        {
+            if (equipped.IsRevolver)
+                return !equipped.IsCylinderFull && equipped.CanLoadCylinder(ammo);
+
+            // 샷건: 구경이 맞는 낱탄을 튜브에 채운다. (스태시에서는 튜브가 아직 없을 수 있음)
+            if (equipped.weaponType == Define.WeaponType.Shotgun)
+                return ammo.caliber == equipped.caliber
+                       && (equipped.TubeMag == null || !equipped.TubeMag.IsFull);
+
+            return false;
+        }
 
         return false;
     }
@@ -150,7 +160,14 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
         // 장착된 무기 위에 탄창/탄약을 드롭한 경우
         if (gridItem.Item is MagazineItemData)
         {
-            WeaponMagazineService.TryAttach(item as WeaponItemData, gridItem, null);
+            WeaponItemData equippedWeapon = item as WeaponItemData;
+
+            // 레이드 중 손에 든 무기: 재장전 애니메이션이 끝난 뒤에 탄창이 교체된다.
+            if (WeaponMagazineService.TryReloadWithAnimation(equippedWeapon,
+                    () => WeaponMagazineService.TryAttach(equippedWeapon, gridItem, null), true))
+                return;
+
+            WeaponMagazineService.TryAttach(equippedWeapon, gridItem, null);   // 스태시 등: 즉시
             return;
         }
 
@@ -191,10 +208,29 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
     // 레이드 중이면 RevolverController.Update가 데이터 변화를 감지해 실린더에 바로 반영한다.
     void LoadRevolverCylinder(AmmoItemData ammo, UI_GridItem ammoGridItem)
     {
-        WeaponItemData revolver = item as WeaponItemData;
-        if (revolver == null || !revolver.IsRevolver) return;
+        WeaponItemData weapon = item as WeaponItemData;
+        if (weapon == null) return;
 
-        int loaded = revolver.LoadCylinder(ammo, ammo.itemCount);
+        // 레이드 중 손에 든 리볼버/샷건: 재장전 애니메이션이 끝난 뒤 인벤토리 탄약으로 급탄된다.
+        if (WeaponMagazineService.TryReloadWithAnimation(weapon, null, false)) return;
+
+        int loaded = 0;
+        if (weapon.IsRevolver)
+        {
+            loaded = weapon.LoadCylinder(ammo, ammo.itemCount);
+        }
+        else if (weapon.weaponType == Define.WeaponType.Shotgun && ammo.caliber == weapon.caliber)
+        {
+            // 샷건은 탄창이 아니라 튜브에 낱탄을 채운다.
+            // 스태시에서는 튜브가 아직 없을 수 있어 임시 용량을 준다. (레이드에선 ShotgunController가 실제 용량으로 덮어씀)
+            MagazineItemData tube = weapon.TubeMag;
+            if (tube == null)
+            {
+                tube = new MagazineItemData { caliber = weapon.caliber, capacity = 8 };
+                weapon.SetTubeMag(tube);
+            }
+            loaded = tube.LoadAmmo(ammo, ammo.itemCount);
+        }
         if (loaded <= 0) return;
 
         ammo.itemCount -= loaded;
@@ -268,6 +304,25 @@ public class UI_WeaponSlot : UI_ItemDragSlot, IGridDropTarget
         base.OnEndDragSlot(eventData);
     }
     #endregion
+
+    /// <summary>
+    /// 현재 GearWeapon 데이터 기준으로 슬롯을 다시 그린다.
+    /// ClearSlot()과 달리 GearWeapon을 null로 만들지 않는다. (스캐브 로드아웃 교체/복구용)
+    /// </summary>
+    public void ReloadFromData()
+    {
+        // 이전 무기 비주얼은 필드(weaponItem)로 끈다. GearWeapon은 이미 새 데이터를 가리킨다.
+        weaponItem?.charEquipment?.SetActive(false);
+        base.ClearSlot();
+        weaponItem = null;
+
+        if (GearWeapon != null && GearWeapon.id != 0) AddItem(GearWeapon);
+        else RefreshNameText();
+
+        UI_QuickSlot.RefreshAll();
+        _lastAmmoText = null;
+        RefreshAmmoText();
+    }
 
     public override void ClearSlot()
     {

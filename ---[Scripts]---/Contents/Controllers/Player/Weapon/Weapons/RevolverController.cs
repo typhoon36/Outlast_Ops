@@ -44,10 +44,6 @@ namespace Scripts.Contents.Controllers.Player.Weapon
 
             weaponData.cylinderCapacity = tacWeaponSettings.ammoCapacity; // 예: 6발 실린더
 
-            // TODO(디버그): 레이드 진입 시 실린더 데이터 확인용 임시 로그. 원인 확인 후 제거.
-            Debug.Log($"[Fire] Revolver Init {name} data#{weaponData.GetHashCode()} id={weaponData.id} " +
-                      $"cylinder={weaponData.cylinderAmmoCount}/{weaponData.cylinderCapacity} ammoId={weaponData.cylinderAmmoId}");
-
             cylinder = new MagazineItemData
             {
                 caliber = weaponData.caliber,
@@ -57,6 +53,16 @@ namespace Scripts.Contents.Controllers.Player.Weapon
             };
             AttachMagazine(cylinder); // 잔탄이 있으면 장착 즉시 1발 챔버링
             WriteBackToData(weaponData);
+        }
+
+        // 샷건/리볼버: 구경이 맞는 낱탄이 인벤토리에 있어야 재장전 가능
+        public override bool CanReload()
+        {
+            if (_isJammed) return true;
+            if (loadedMagazine != null && loadedMagazine.IsFull && chamberedRound != null) return false;
+
+            WeaponItemData data = ResolveWeaponData();
+            return !data.IsNull() && Managers.Game.HasAmmo(data.caliber);
         }
 
         public override void Reload()

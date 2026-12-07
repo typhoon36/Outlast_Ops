@@ -73,12 +73,36 @@ public sealed class InventoryGridPersistence
     {
         if (grid == null || savedItems == null) return;
 
-        foreach (var pair in savedItems)
+        PlaceAll(grid, savedItems.Values);
+    }
+
+    /// <summary>
+    /// 아이템들을 그리드에 놓는다. 저장된 배치 위치(gridPlaced)가 있으면 그 자리에 그대로 놓고,
+    /// 위치 기록이 없거나 그 자리가 막혀 있으면 First-Fit으로 놓는다.
+    /// 인벤토리 복원과 보험 미리보기가 같은 규칙으로 "플레이어가 배치한 모습"을 보여주도록 공용으로 쓴다.
+    /// </summary>
+    /// <param name="skipEmpty">true면 null/빈 데이터(id 0)는 건너뛴다.</param>
+    public static void PlaceAll(UI_GridContainer grid, IEnumerable<ItemData> items, bool skipEmpty = false)
+    {
+        if (grid == null || items == null) return;
+
+        List<ItemData> unplaced = new List<ItemData>();
+
+        // 1) 저장된 위치가 있는 아이템을 먼저 제자리에 놓는다. (First-Fit이 남의 자리를 먼저 차지하지 않게)
+        foreach (ItemData item in items)
         {
-            if (pair.Value != null)
-            {
-                grid.TryAdd(pair.Value);
-            }
+            if (item == null) continue;
+            if (skipEmpty && (item.IsNull() || item.id == 0)) continue;
+
+            if (item.gridPlaced && grid.AddItem(item, item.gridCol, item.gridRow, item.gridRotated)) continue;
+
+            unplaced.Add(item);
+        }
+
+        // 2) 위치 기록이 없거나 자리가 막힌 아이템은 First-Fit
+        foreach (ItemData item in unplaced)
+        {
+            grid.TryAdd(item);
         }
     }
 
@@ -99,6 +123,15 @@ public sealed class InventoryGridPersistence
             UI_GridItem gridItem = child.GetComponent<UI_GridItem>();
             if (gridItem != null && gridItem.Item != null)
             {
+                // 놓인 위치를 아이템 데이터에 기록한다. (복원/보험 미리보기에서 같은 배치로 보여주기 위함)
+                if (grid._placed.TryGetValue(gridItem, out Vector2Int cell))
+                {
+                    gridItem.Item.gridPlaced = true;
+                    gridItem.Item.gridCol = cell.x;
+                    gridItem.Item.gridRow = cell.y;
+                    gridItem.Item.gridRotated = gridItem.IsRotated;
+                }
+
                 savedItems[index++] = gridItem.Item;
             }
         }

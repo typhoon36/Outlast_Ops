@@ -25,6 +25,7 @@ namespace Scripts.UI.Scene
             InteractSinglePanel,
             InteractMultiPanel,
             ExtractListPanel,
+            ExtractionPanel,
         }
 
         enum Texts
@@ -34,6 +35,7 @@ namespace Scripts.UI.Scene
             RaidTimerText,
             AmmoCounterText,
             AutoText,
+            ExtractionCountText,
         }
 
         enum Sliders
@@ -43,7 +45,6 @@ namespace Scripts.UI.Scene
 
 
         public UI_InvenPopup _inventory;
-        public UI_ItemTooltipPopup _slotTip;
         public UI_ItemDetailPopup _itemDetail;
         public UI_MenuPopup _menu;
 
@@ -128,6 +129,11 @@ namespace Scripts.UI.Scene
             GetObject((int)Gameobjects.ExtractListPanel)?.SetActive(false);
             PlayerInputHandler.OnExtractListRequested += ToggleExtractList;
 
+            // 탈출 카운트다운 표시 (프리팹의 ExtractionPanel/ExtractionCountText)
+            GetObject((int)Gameobjects.ExtractionPanel)?.SetActive(false);
+            ExtractionPoint.OnExtractCountdown += OnExtractCountdown;
+            ExtractionPoint.OnExtractCountdownEnd += OnExtractCountdownEnd;
+
             Scripts.Controller.Player.PlayerController.OnInteractNear += OnInteractNear;
             Scripts.Controller.Player.PlayerController.OnInteractFocusSingle += OnInteractFocusSingle;
             Scripts.Controller.Player.PlayerController.OnInteractFocusMulti += OnInteractFocusMulti;
@@ -144,13 +150,19 @@ namespace Scripts.UI.Scene
             _inventory = Managers.UI.ShowPopupUI<UI_InvenPopup>();
 
             // 레이드 진입 시 인벤은 절대 열려 있으면 안 된다.
-            // Init()은 다음 프레임 Start에서야 돌며 스스로 닫히므로, 여기서 즉시 돌려 같은 프레임에 닫는다.
-            if (_inventory != null) _inventory.Init();
+            // 풀에서 재사용된 팝업은 Init()이 즉시 false라 열린 채(스태시 노출 상태)로 나오므로
+            // 씬 상태를 맞추고 항상 닫아 둔다.
+            if (_inventory != null)
+            {
+                _inventory.Init();
+                _inventory.ApplySceneState();
+                if (_inventory.gameObject.activeSelf) Managers.UI.ClosePopupUI(_inventory);
+            }
+
             Managers.Game.isPopups[Define.Popup.Inventory] = false;
 
-            _slotTip = Managers.UI.ShowPopupUI<UI_ItemTooltipPopup>();
-            _itemDetail = Managers.UI.ShowPopupUI<UI_ItemDetailPopup>();
-            _menu = Managers.UI.ShowPopupUI<UI_MenuPopup>();
+            _itemDetail = ShowClosed<UI_ItemDetailPopup>();
+            _menu = ShowClosed<UI_MenuPopup>();
             _ = UI_DragSlot.instance; // 생성 보장
 
             // 설정(게임 탭)의 HUD 표시 옵션 반영
@@ -159,6 +171,17 @@ namespace Scripts.UI.Scene
 
             return true;
         }
+
+        // 풀에서 재사용된 팝업은 열린 채로 나오므로 항상 닫힌 상태로 만들어 돌려준다.
+        static T ShowClosed<T>() where T : UI_Popup
+        {
+            T p = Managers.UI.ShowPopupUI<T>();
+            if (p == null) return null;
+            p.Init();
+            if (p.gameObject.activeSelf) Managers.UI.ClosePopupUI(p);
+            return p;
+        }
+
 
         // 남은 시간이 이 값(초) 이하가 되면 타이머를 빨강으로 표시 (10분)
         const float TIMER_WARNING_SEC = 600f;
@@ -254,8 +277,6 @@ namespace Scripts.UI.Scene
             group.blocksRaycasts = visible;
             group.interactable = visible;
         }
-
-
 
         void SetupStaminaBar()
         {
@@ -438,6 +459,8 @@ namespace Scripts.UI.Scene
             Scripts.Controller.Player.PlayerController.OnInteractUnfocus -= OnInteractUnfocus;
             Scripts.Controller.Player.PlayerController.OnActiveWeaponChanged -= RefreshWeaponSlots;
             PlayerInputHandler.OnExtractListRequested -= ToggleExtractList;
+            ExtractionPoint.OnExtractCountdown -= OnExtractCountdown;
+            ExtractionPoint.OnExtractCountdownEnd -= OnExtractCountdownEnd;
             SettingService.OnGameUIChanged -= ApplyGameUISettings;
             UI_QuickSlot.SetActiveWeaponKey(0);   // 레이드가 끝나면 선택 표시 해제
         }
@@ -492,7 +515,7 @@ namespace Scripts.UI.Scene
             {
                 bool hasTargetName = !string.IsNullOrEmpty(targetName);
                 targetNameText.gameObject.SetActive(hasTargetName);
-                if (hasTargetName == true) 
+                if (hasTargetName == true)
                     targetNameText.text = targetName;
                 else
                     targetNameText.text = string.Empty;
@@ -504,6 +527,7 @@ namespace Scripts.UI.Scene
         {
             GetObject((int)Gameobjects.InteractSinglePanel)?.SetActive(false);
             GetObject((int)Gameobjects.InteractDot)?.SetActive(false);
+            HideInteractTargetName();
 
             GameObject panel = GetObject((int)Gameobjects.InteractMultiPanel);
             if (panel == null) return;
@@ -537,6 +561,36 @@ namespace Scripts.UI.Scene
         {
             GetObject((int)Gameobjects.InteractSinglePanel)?.SetActive(false);
             GetObject((int)Gameobjects.InteractMultiPanel)?.SetActive(false);
+            HideInteractTargetName();
+        }
+
+        // InteractTargetNameText는 프리팹에서 InteractSinglePanel의 자식이 아니라 형제 오브젝트다.
+        // 그래서 패널을 꺼도 같이 꺼지지 않으므로 직접 비우고 숨긴다.
+        void HideInteractTargetName()
+        {
+            var targetNameText = GetText((int)Texts.InteractTargetNameText);
+            if (targetNameText == null) return;
+
+            targetNameText.text = string.Empty;
+            targetNameText.gameObject.SetActive(false);
+        }
+
+        // 탈출 카운트다운 표시 (ExtractionPoint가 1초마다 남은 초를 보낸다)
+        void OnExtractCountdown(int remainSeconds)
+        {
+            GameObject panel = GetObject((int)Gameobjects.ExtractionPanel);
+            if (panel == null) return;
+
+            panel.SetActive(true);
+
+            var countText = GetText((int)Texts.ExtractionCountText);
+            if (countText != null)
+                countText.text = $"{Loc.Get("탈출 중...")} {remainSeconds}";
+        }
+
+        void OnExtractCountdownEnd()
+        {
+            GetObject((int)Gameobjects.ExtractionPanel)?.SetActive(false);
         }
 
         // 무기 슬롯 UI 갱신: 어떤 무기를 들고 있는지(선택 표시)만 퀵슬롯에 알린다.
@@ -633,6 +687,5 @@ namespace Scripts.UI.Scene
                     _extractRows[i].SetInfo(_extractSorted[i].extractName, _extractSorted[i].CanExtractNow);
             }
         }
-
     }
 }

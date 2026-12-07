@@ -43704,7 +43704,7 @@ MonoBehaviour:
   _maxLifeSeconds: 6
   _maxActiveCount: 12
   _variantsPerHit: 3
-  _upIsSurfaceNormal: 0
+  _upIsSurfaceNormal: 1
   _surfaceOffset: 0.01
   _randomRollOnFlatSurface: 1
   _flatSurfaceDot: 0.9

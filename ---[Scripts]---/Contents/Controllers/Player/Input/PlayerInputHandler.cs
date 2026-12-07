@@ -19,11 +19,10 @@ public class PlayerInputHandler : MonoBehaviour
         if (_playerInput.IsNull())
             _playerInput = GetComponent<UnityEngine.InputSystem.PlayerInput>();
 
-        // KeyBindingService는 GameManager 생성 시점에 이미 만들어져 있고(Managers.Game.KeyBinding),
-        // 실제 InputActionAsset은 씬에 플레이어가 스폰돼야만 얻을 수 있으므로 여기서 넘겨준다.
-        // 이미 초기화(오버라이드 로드까지 완료)돼 있으면 다시 하지 않는다 — 씬 재진입 시 매번
-        // LoadBindingOverridesFromJson을 또 호출할 필요는 없음(같은 프로젝트 자산이라 값은 동일).
-        if (_playerInput != null && Managers.Game.KeyBinding.IsReady == false)
+        // 스태시/타이틀에서 설정 팝업이 먼저 Resources의 에셋으로 초기화해 둘 수 있으므로,
+        // "초기화됐는가"가 아니라 "플레이어가 쓰는 바로 그 에셋을 대상으로 하고 있는가"로 판단한다.
+        // 같은 에셋이면 다시 하지 않는다 — 씬 재진입 시 매번 LoadBindingOverridesFromJson을 호출할 필요는 없음.
+        if (_playerInput != null && Managers.Game.KeyBinding.IsUsing(_playerInput.actions) == false)
             Managers.Game.KeyBinding.Init(_playerInput.actions);
     }
 

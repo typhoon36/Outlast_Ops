@@ -179,6 +179,30 @@ public class UI_ArmorSlot : UI_ItemDragSlot, IGridDropTarget
         }
     }
 
+    /// <summary>
+    /// 현재 Managers.Game.CurrentArmor 데이터 기준으로 슬롯을 다시 그린다.
+    /// ClearSlot()과 달리 CurrentArmor를 건드리지 않는다. (스캐브 로드아웃 교체/복구용)
+    /// </summary>
+    public void ReloadFromData()
+    {
+        if (armorItem.IsNull() == false)
+        {
+            EquipmentActive(armorItem, false);
+            Managers.Game.RefreshArmor(armorItem, false);
+        }
+        base.ClearSlot();
+        armorItem = null;
+
+        if (Managers.Game.CurrentArmor.TryGetValue(armorType, out ArmorItemData a) && a.IsNull() == false)
+        {
+            base.AddItem(a);
+            armorItem = a;
+            EquipmentActive(a, true);
+            Managers.Game.RefreshArmor(a, true);
+        }
+        RefreshNameText();
+    }
+
     public override void ClearSlot()
     {
         base.ClearSlot();

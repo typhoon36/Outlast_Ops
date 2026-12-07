@@ -24,7 +24,7 @@ namespace Scripts.Contents.Controllers.Player.Weapon
         public override void Reload()
         {
             // 잼 상태가 아니고 이미 꽉 차있으면 스킵 (base와 동일 조건)
-            if (!_isJammed && loadedMagazine != null && loadedMagazine.IsFull && chamberedRound != null) return;
+            if (!_forceReload && !_isJammed && loadedMagazine != null && loadedMagazine.IsFull && chamberedRound != null) return;
 
             int activeAmmo = GetActiveAmmo();
             int reloadHash;

@@ -137,8 +137,9 @@ public partial class GameManager
     #endregion
 
     #region ================ 탄창 / 무게 =========================================================
-    public MagazineItemData FindReloadableMagazine(string weaponCaliber) => Inventory.FindReloadableMagazine(weaponCaliber);
-    public bool HasReloadableMagazine(string weaponCaliber) => Inventory.HasReloadableMagazine(weaponCaliber);
+    public MagazineItemData FindReloadableMagazine(string weaponCaliber, int weaponId = 0) => Inventory.FindReloadableMagazine(weaponCaliber, weaponId);
+    public bool HasReloadableMagazine(string weaponCaliber, int weaponId = 0) => Inventory.HasReloadableMagazine(weaponCaliber, weaponId);
+    public bool HasAmmo(string caliber) => Inventory.HasAmmo(caliber);
     public bool ReturnMagazineToInventory(MagazineItemData mag) => Inventory.ReturnMagazineToInventory(mag);
     public int LoadMagazine(MagazineItemData mag, string ammoCaliber, int amount) => Inventory.LoadMagazine(mag, ammoCaliber, amount);
 

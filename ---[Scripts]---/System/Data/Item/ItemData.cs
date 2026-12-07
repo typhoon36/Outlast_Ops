@@ -51,6 +51,14 @@ public abstract class ItemData
     // 사용자 지정 태그(마킹)
     public string customTag = "";
 
+    // 그리드(스태시/조끼/배낭/주머니/보안 컨테이너)에 놓인 위치. 세이브 대상.
+    // 저장 때(InventoryGridPersistence.SaveGrid)마다 기록하고, 복원 때 이 자리에 그대로 놓는다.
+    // 위치를 저장한 적이 없는 아이템(구버전 세이브, 상점 구매 직후 등)은 gridPlaced가 false라 First-Fit으로 놓는다.
+    public bool gridPlaced = false;
+    public int gridCol;
+    public int gridRow;
+    public bool gridRotated;
+
     [NonSerialized] public GameObject itemObject; // 세이브 제외: 에셋 참조는 instanceID라 재실행 시 무효
 
     [TextArea] public string itemDesc;

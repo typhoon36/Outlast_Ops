@@ -67,12 +67,85 @@ public class UIManager
         if (string.IsNullOrEmpty(name))
             name = typeof(T).Name;
 
+        // UI_Guide 프리팹에는 Canvas가 없다. 부모 없이 만들면 씬 오브젝트 밑에 붙어 화면에 안 그려지므로
+        // 항상 떠 있는 오버레이 캔버스 밑에 만든다.
+        bool isGuide = typeof(T) == typeof(UI_Guide) && parent.IsNull();
+        bool isTip = typeof(T) == typeof(UI_ItemTooltip) && parent.IsNull();
+        if (isGuide) parent = GuideRoot;
+        else if (isTip) parent = TooltipRoot;
+
         GameObject go = Managers.Resource.Instantiate($"UI/SubItem/{name}");
 
         if (parent.IsNull() == false)
-            go.transform.SetParent(parent);
+            go.transform.SetParent(parent, (isGuide || isTip) ? false : true);
+
+        if (isGuide && go.transform is RectTransform rect)
+        {
+            // 화면 하단 중앙에서 위로 떠오르게 배치 (프리팹 원본은 우하단 모서리 기준)
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, 420f);
+            rect.localScale = Vector3.one;
+        }
+
 
         return go.GetOrAddComponent<T>();
+    }
+
+    GameObject _tooltipRoot;
+
+    // 툴팁 전용 오버레이 캔버스 (팝업보다 위, Guide보다 아래. 씬이 바뀌어도 유지)
+    Transform TooltipRoot
+    {
+        get
+        {
+            if (_tooltipRoot == null)
+            {
+                _tooltipRoot = new GameObject("@UI_TooltipRoot");
+                Object.DontDestroyOnLoad(_tooltipRoot);
+
+                Canvas canvas = _tooltipRoot.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.overrideSorting = true;
+                canvas.sortingOrder = 29000;
+
+                var scaler = _tooltipRoot.AddComponent<UnityEngine.UI.CanvasScaler>();
+                scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(3840f, 2160f);
+                scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                scaler.matchWidthOrHeight = 0.5f;
+            }
+
+            return _tooltipRoot.transform;
+        }
+    }
+
+    GameObject _guideRoot;
+
+    // Guide 전용 오버레이 캔버스 (씬이 바뀌어도 유지, 파괴됐으면 다시 만든다)
+    Transform GuideRoot
+    {
+        get
+        {
+            if (_guideRoot == null)
+            {
+                _guideRoot = new GameObject("@UI_GuideRoot");
+                Object.DontDestroyOnLoad(_guideRoot);
+
+                Canvas canvas = _guideRoot.AddComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.overrideSorting = true;
+                canvas.sortingOrder = 30000; // 팝업(10부터 1씩 증가)보다 항상 위
+
+                var scaler = _guideRoot.AddComponent<UnityEngine.UI.CanvasScaler>();
+                scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(3840f, 2160f);
+                scaler.screenMatchMode = UnityEngine.UI.CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+                scaler.matchWidthOrHeight = 0.5f;
+            }
+
+            return _guideRoot.transform;
+        }
     }
 
     public T ShowSceneUI<T>(string name = null) where T : UI_Scene
@@ -163,7 +236,7 @@ public class UIManager
         return false;
     }
 
-    // 타르코프 방식의 "뒤로": 화면에 보이는 창 중 가장 위에 있는(마지막에 연) 창 하나만 닫는다.
+    // 화면에 보이는 창 중 가장 위에 있는(마지막에 연) 창 하나만 닫는다.
     // 스태시의 기본 화면(인벤토리)은 닫지 않는다. 닫을 창이 없으면 false.
     public bool CloseTopPopupUI()
     {
@@ -288,5 +361,6 @@ public class UIManager
     public void Clear()
     {
         CloseAllPopupUI();
+        UI_ItemTooltip.Hide();
     }
 }

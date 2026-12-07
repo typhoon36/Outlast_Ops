@@ -75,11 +75,8 @@ public class UI_InvenPopup : UI_Popup
         popupType = Define.Popup.Inventory;
 
         _lootPanel?.SetActive(false);
-
         // 스태시 스크롤뷰: 스태시 씬(장비 탭)에서는 상시 노출, 그 외(레이드 중)엔 루팅 시에만 같이 노출
-        bool isStashScene = Managers.Scene.CurrentScene != null && Managers.Scene.CurrentScene.SceneType == Define.Scene.Stash;
-        ApplyBackground(isStashScene);
-        SetStashScrollViewActive(isStashScene);
+        ApplySceneState();
 
         // 아이템 호버/우클릭 이벤트 구독
         GearPopupEvents.OnItemHover = OnItemHover;
@@ -189,6 +186,7 @@ public class UI_InvenPopup : UI_Popup
         GearPopupEvents.OnItemRightClick = null;
     }
 
+    bool _openingLoot;   // OpenLoot() 중에는 TogglePopup()이 방금 켠 루팅 패널을 끄지 않게 한다.
     void TogglePopup()
     {
         bool isOpen = Managers.Game.isPopups[Define.Popup.Inventory];
@@ -201,8 +199,11 @@ public class UI_InvenPopup : UI_Popup
             bool isStashScene = Managers.Scene.CurrentScene != null && Managers.Scene.CurrentScene.SceneType == Define.Scene.Stash;
             if (!isStashScene)
             {
-                _lootPanel?.SetActive(false);
-                SetStashScrollViewActive(false);
+                if (!_openingLoot)
+                {
+                    _lootPanel?.SetActive(false);
+                    SetStashScrollViewActive(false);
+                }
 
                 // 인게임에서 Tab으로 여는 경우: 항상 장비 탭부터 시작
                 // (정보/스킬/임무 패널은 함께 숨겨진다).
@@ -212,7 +213,11 @@ public class UI_InvenPopup : UI_Popup
         else
         {
             Managers.UI.ClosePopupUI(this);
-            Managers.Game._playScene?._slotTip?.OnSlotTip(false);
+            UI_ItemTooltip.Hide();
+
+            // 루팅이 끝났는데 IsInteract가 true로 남으면 이후 우클릭이 계속 "상호작용 이동"으로 처리된다.
+            bool isStash = Managers.Scene.CurrentScene != null && Managers.Scene.CurrentScene.SceneType == Define.Scene.Stash;
+            if (!isStash) Managers.Game.IsInteract = false;
         }
     }
 
@@ -237,12 +242,14 @@ public class UI_InvenPopup : UI_Popup
     /// </summary>
     public void OpenLoot(string targetName, List<LootEquipSlotData> equipped, List<LootContainer> containers, bool isCorpse)
     {
+        // 방금 만들어진 팝업은 Start()(다음 프레임)에서야 Init()이 돌고, Init()은 끝에서 스스로 닫는다.
+        // 그 전에 패널을 켜면 나중에 같이 꺼지므로, 먼저 Init()을 끝내 둔다. (ToggleFromHotkey와 같은 순서)
+        Init();
+
         // 정보/스킬/임무 패널이 떠 있으면 루팅 화면을 가리므로 먼저 장비 탭으로 되돌린다.
         OpenCharacterTab(UI_CharacterTabBar.Buttons.EquipTab);
 
         if (_lootPanel != null) _lootPanel.SetActive(!isCorpse);
-
-        SetStashScrollViewActive(true);
 
         if (_lootTargetName.IsNull() == false)
         {
@@ -256,8 +263,27 @@ public class UI_InvenPopup : UI_Popup
 
         if (!Managers.Game.isPopups[Define.Popup.Inventory])
         {
-            TogglePopup();
+            _openingLoot = true;
+            try { TogglePopup(); }
+            finally { _openingLoot = false; }
         }
+    }
+
+    /// <summary>
+    /// 재장전 때 탄약/탄창을 찾을 수 있는 휴대 그리드 (주머니, 조끼(리그), 배낭, 시큐어 컨테이너).
+    /// 이 그리드들은 프리팹에서 IsCarriedByPlayer가 꺼져 있고, 인벤토리가 닫히면 비활성이라
+    /// UI_GridContainer.PlayerCarriedContainers에 없으므로 직접 노출한다.
+    /// </summary>
+    public IEnumerable<UI_GridContainer> GetRaidCarriedGrids()
+    {
+        if (_pocketGrid != null)
+            yield return _pocketGrid;
+        if (_rigGrid != null)
+            yield return _rigGrid;
+        if (_backpackGrid != null)
+            yield return _backpackGrid;
+        if (_pouchGrid != null)
+            yield return _pouchGrid;
     }
 
     /// <summary>
@@ -268,7 +294,8 @@ public class UI_InvenPopup : UI_Popup
         _lootGrid = _lootGridPanel;
         if (_lootGrid == null) return;
 
-        _lootGrid.transform.DestroyAllChildren();
+
+        _lootGrid.ClearAll();   // 아이템만 제거, 셀/앵커는 유지
 
         foreach (LootContainer container in containers)
         {
@@ -336,7 +363,59 @@ public class UI_InvenPopup : UI_Popup
     {
         _stashScrollView?.SetActive(active);
         _stashCurrencyBar?.gameObject.SetActive(active);
+        _stashToolbar?.gameObject.SetActive(active);
     }
+
+    // 씬 진입마다 호출 (풀 재사용 시 Init()이 즉시 false라 이전 씬 상태가 남는다)
+    public void ApplySceneState()
+    {
+        bool isStash = IsStashScene();
+        ApplyBackground(isStash);
+        _lootPanel?.SetActive(false);
+        SetStashScrollViewActive(isStash);
+    }
+
+
+    /// <summary>
+    /// 스태시 그리드에 아이템을 넣는다. (스캐브 탈출 전리품 이관용, 자리 없으면 false)
+    /// </summary>
+    public bool TryAddToStash(ItemData item)
+    {
+        if (item == null || _playerStashGrid.IsNull()) return false;
+        return _playerStashGrid.TryAdd(item);
+    }
+
+    /// <summary>
+    /// 현재 데이터(Current*/Secondary/Pistol/Rig/Pocket/Backpack/Pouch)를 기준으로
+    /// 장비 슬롯과 소지 그리드를 다시 그린다. 스캐브 로드아웃 교체/복구용.
+    /// 주의: 여기서 SaveAll을 호출하면 이미 교체된 데이터를 그리드 내용으로 덮어쓰므로 호출하지 않는다.
+    /// </summary>
+    public void ReloadFromData()
+    {
+        foreach (UI_GridContainer g in new[] { _pouchGrid, _rigGrid, _pocketGrid, _backpackGrid })
+            g?.ClearAll();
+
+        if (_armorSlots != null)
+            foreach (UI_ArmorSlot s in _armorSlots) s?.ReloadFromData();
+        _weaponPrimary?.ReloadFromData();
+        _weaponSecondary?.ReloadFromData();
+        _weaponPistol?.ReloadFromData();
+
+        // Init()과 같은 순서: 장비 크기로 리사이즈 → 내용물 복원
+        Managers.Game.CurrentArmor.TryGetValue(Define.ArmorType.Vest, out ArmorItemData rig);
+        OnRigEquipped(rig);
+        Managers.Game.CurrentArmor.TryGetValue(Define.ArmorType.Backpack, out ArmorItemData bag);
+        OnBackpackEquipped(bag);
+        Managers.Game.CurrentArmor.TryGetValue(Define.ArmorType.SecureContainer, out ArmorItemData pouch);
+        OnSecureContainerEquipped(pouch);
+
+        // 보안 컨테이너가 없는 스캐브는 파우치 칸 자체를 없앤다. (기본 크기가 0이 아닐 수 있음)
+        if (Managers.Game.Scav != null && Managers.Game.Scav.IsScavLoadoutActive)
+            _pouchGrid?.Resize(0, 0);
+
+        _inventoryPersistence?.RestoreCarriedGrids();
+    }
+
     #endregion
 
     #region ── 장비 슬롯 연동 ─────────────────────────────────────────────────────────
@@ -375,7 +454,8 @@ public class UI_InvenPopup : UI_Popup
     #region ── 아이템 호버 → 정보 표시 ───────────────────────────────────────────────
     void OnItemHover(ItemData item, RectTransform source)
     {
-        var slotTip = Managers.Game._playScene?._slotTip;
+        UI_ItemTooltip slotTip = UI_ItemTooltip.Instance;
+
         if (slotTip == null) return;
 
         if (item == null)
@@ -406,10 +486,12 @@ public class UI_InvenPopup : UI_Popup
             _playerStashGrid,
             EquipItem,
             TryUseItem,
-            () => _inventoryPersistence?.SaveAll());
+            () => _inventoryPersistence?.SaveAll(),
+            TryStoreToCarried);   // 레이드: 주머니→조끼→배낭 / 스태시 씬: 스태시
 
         if (result == InventoryGridTransfer.QuickMoveResult.StashFull)
-            Managers.UI.MakeSubItem<UI_Guide>().SetInfo("스태시 공간이 부족합니다!", Color.red);
+            Managers.UI.MakeSubItem<UI_Guide>().SetInfo(
+                IsStashScene() ? "스태시 공간이 부족합니다!" : "공간이 부족합니다!", Color.red);
     }
     #endregion
 
@@ -579,7 +661,7 @@ public class UI_InvenPopup : UI_Popup
                 break;
         }
 
-        Managers.Game._playScene?._slotTip?.OnSlotTip(false);
+        UI_ItemTooltip.Hide();
     }
     #endregion
 
@@ -701,7 +783,7 @@ public class UI_InvenPopup : UI_Popup
             : InventoryGridTransfer.TryAddToFirstAvailable(item, _pocketGrid, _rigGrid, _backpackGrid);
     }
 
-    void TryUseItem(UseItemData useItem, UI_GridContainer sourceContainer)
+    public void TryUseItem(UseItemData useItem, UI_GridContainer sourceContainer)
     {
         bool started = Managers.Game.Medical.TryStartTreatment(useItem, result =>
         {

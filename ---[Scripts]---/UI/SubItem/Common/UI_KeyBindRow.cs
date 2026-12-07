@@ -37,6 +37,9 @@ namespace Scripts.UI.SubItem
 
         public void SetInfo(InputAction action, int bindingIndex, KeyBindingService keyBinding)
         {
+            // 새로 만든 줄은 Init()이 다음 프레임 Start에서야 돌아 GetObject()가 비어 있다. 먼저 Init()을 실행한다.
+            Init();
+
             _action = action;
             _bindingIndex = bindingIndex;
             _keyBinding = keyBinding;

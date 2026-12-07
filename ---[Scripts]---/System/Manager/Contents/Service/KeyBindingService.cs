@@ -21,6 +21,9 @@ public class KeyBindingService
 
     public bool IsReady => _actionAsset != null;
 
+    // 지금 이 에셋을 리바인드 대상으로 쓰고 있는가 (Unity 객체 비교)
+    public bool IsUsing(InputActionAsset asset) => _actionAsset == asset;
+
     // 리바인드 진행 중인 오퍼레이션 (취소/정리용)
     InputActionRebindingExtensions.RebindingOperation _activeRebind;
 
@@ -46,6 +49,30 @@ public class KeyBindingService
         }
 
         LoadOverrides();
+    }
+
+    /// <summary>
+    /// 아직 초기화되지 않았다면 Resources 폴더의 InputActionAsset으로 초기화한다.
+    /// Init()은 레이드에서 플레이어(PlayerInputHandler)가 생성될 때만 불렸기 때문에,
+    /// 스태시/타이틀처럼 플레이어가 없는 씬에서 설정 팝업을 열면 조작 탭의 키 목록이 비어 있었다.
+    /// 에셋 이름에 의존하지 않도록 Resources 아래의 모든 InputActionAsset 중 "Player" 액션맵이 있는 것을 사용한다.
+    /// (플레이어의 PlayerInput이 같은 에셋을 참조하므로 두 곳이 같은 에셋을 공유한다.)
+    /// </summary>
+    public bool EnsureReady()
+    {
+        if (IsReady) return true;
+
+        foreach (InputActionAsset asset in Resources.LoadAll<InputActionAsset>(string.Empty))
+        {
+            if (asset.FindActionMap(ActionMapName, throwIfNotFound: false) == null) continue;
+
+            Init(asset);
+            return IsReady;
+        }
+
+        Debug.LogWarning($"[KeyBindingService] Resources 폴더에서 \"{ActionMapName}\" 액션맵이 있는 InputActionAsset을 찾지 못했습니다. " +
+                         "플레이어의 PlayerInput이 쓰는 .inputactions 파일을 Resources 폴더 안으로 옮겨 주세요.");
+        return false;
     }
 
     public InputActionMap GetPlayerActionMap()

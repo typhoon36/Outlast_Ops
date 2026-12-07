@@ -9,7 +9,7 @@ using UnityEngine.EventSystems;
  * UI_ItemContextMenu -  슬롯 클릭 컨텍스트 메뉴
  *
  * 인벤토리/스태시 그리드의 아이템(UI_GridItem)이나 장착 슬롯(UI_ArmorSlot/UI_WeaponSlot)을
- * 좌클릭하면 뜨는 팝업. 상세정보 / 재장전 / 착용(해제) / 수리 / 보험들기 / 이 아이템 검색 / 버리기
+ * 좌클릭하면 뜨는 팝업. 상세정보 / 재장전 / 착용(해제)·소모품은 사용 / 수리 / 보험들기 / 이 아이템 검색 / 버리기
  * 7개 액션을 제공한다.
  *
  * 호출 대상이 그리드 아이템인지 장착 슬롯인지에 따라 같은 액션이라도 처리(장착/버리기)가 달라지므로
@@ -138,9 +138,12 @@ public class UI_ItemContextMenu : UI_Popup
     {
         bool isWeapon = _info.item is WeaponItemData;
         bool isEquipment = _info.item is EquipmentData;
+        bool isUseItem = _info.item is UseItemData;
 
         SetInteractable(Buttons.ReloadButton, isWeapon);
-        SetInteractable(Buttons.EquipButton, isEquipment);
+        // 소모품은 EquipButton이 "사용" 버튼 역할을 한다. (그리드에 놓인 아이템만 사용 가능)
+        SetInteractable(Buttons.EquipButton,
+            isEquipment || (isUseItem && _info.container != null && _info.gridItem != null));
         SetInteractable(Buttons.RepairButton, _info.item is IRepairable);
         SetInteractable(Buttons.InsureButton, isEquipment && !_info.item.isInsured);
         // 퀘스트 아이템과 보안 컨테이너는 버릴 수 없다.
@@ -150,7 +153,8 @@ public class UI_ItemContextMenu : UI_Popup
 
         TextMeshProUGUI equipText = GetText((int)Texts.EquipButtonText);
         if (equipText != null)
-            equipText.text = _info.IsEquippedSource ? Loc.Get("해제하기") : Loc.Get("착용하기");
+            equipText.text = isUseItem ? Loc.Get("사용하기")
+                : _info.IsEquippedSource ? Loc.Get("해제하기") : Loc.Get("착용하기");
     }
 
     // 프리팹에서 버튼이 빠졌거나 이름이 달라도 NullReference 없이 건너뛴다. (Bind 실패 로그는 UI_Base가 남김)
@@ -196,21 +200,29 @@ public class UI_ItemContextMenu : UI_Popup
             return;
         }
 
-        // 확인만 한다. 여기서 탄창을 그리드에서 꺼내면 wc.ReloadWeapon()이 다시 찾지 못해 탄창이 사라진다.
-        if (!Managers.Game.HasReloadableMagazine(weapon.caliber))
+        // 확인만 한다. 여기서 탄창을 그리드에서 꺼내면 급탄 시 다시 찾지 못해 탄창이 사라진다.
+        // 탄창식 무기는 호환 탄창, 리볼버/샷건은 낱탄이 있어야 한다.
+        bool usesMag = weapon.SupportsMagazine;
+        bool hasSupply = usesMag
+            ? Managers.Game.HasReloadableMagazine(weapon.caliber, weapon.id)
+            : Managers.Game.HasAmmo(weapon.caliber);
+        if (!hasSupply)
         {
-            Guide("탄창이 없습니다.");
+            Guide(usesMag ? "탄창이 없습니다." : "탄약이 없습니다.");
             return;
         }
 
-        WeaponController wc = Managers.Game.GetPlayer()?.GetComponent<PlayerController>()?.FindWeaponByItemId(weapon.id);
+        PlayerController player = Managers.Game.GetPlayer()?.GetComponent<PlayerController>();
+        WeaponController wc = player?.FindWeaponByItemId(weapon.id);
         if (wc == null)
         {
             Guide("무기를 장착 중이 아닙니다.");
             return;
         }
 
-        wc.ReloadWeapon();
+        // 손에 든 무기: 재장전 애니메이션이 끝나면 급탄된다. 손에 들지 않은 장착 무기는 즉시 급탄.
+        if (player.IsActiveWeapon(wc)) player.RequestReload();
+        else wc.ReloadWeapon();
     }
 
 
@@ -218,6 +230,25 @@ public class UI_ItemContextMenu : UI_Popup
     {
         ItemContextInfo info = _info;
         Close();
+
+        // 소모품: EquipButton = 사용. 우클릭 빠른 사용과 같은 경로(치료 시작/소모 처리)를 쓴다.
+        if (info.item is UseItemData useItem)
+        {
+            if (UI_InvenPopup.Instance == null)
+            {
+                Guide("인벤토리가 열려있지 않습니다.");
+                return;
+            }
+
+            if (info.container == null)
+            {
+                Guide("사용할 수 없는 위치입니다.");
+                return;
+            }
+
+            UI_InvenPopup.Instance.TryUseItem(useItem, info.container);
+            return;
+        }
 
         if (!(info.item is EquipmentData))
         {
