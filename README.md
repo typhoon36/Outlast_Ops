@@ -31,7 +31,7 @@
 
 | 분류 | 사용 기술 |
 |------|-----------|
-| 엔진 | Unity 3D (URP)(유니티 버전 6.7) |
+| 엔진 | Unity 3D (URP)(유니티 버전 6.6) |
 | 언어 | C# |
 | 입력 | Unity New Input System (런타임 키 리바인드) |
 | AI | NavMesh Agent + 자체 FSM |
