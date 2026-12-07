@@ -52,6 +52,7 @@ public class UI_ItemContextMenu : UI_Popup
         EquipButtonText,
     }
 
+    const int ContextMenuSortingOrder = 28000;
     static UI_ItemContextMenu _current;
 
     ItemContextInfo _info;
@@ -125,7 +126,14 @@ public class UI_ItemContextMenu : UI_Popup
         _info = info;
 
         Managers.UI.OnPopupUI(this);
-        Managers.UI.SetOrder(GetComponent<Canvas>());
+        // 팝업 스택(10부터 1씩 증가/감소)은 열고 닫는 순서에 따라 값이 꼬여 컨텍스트 메뉴가 다른 패널 뒤로 가려질 수 있다.
+        // 툴팁(29000)·가이드(30000)보다는 아래, 일반 팝업보다는 항상 위에 고정한다.
+        Canvas menuCanvas = GetComponent<Canvas>();
+        if (menuCanvas != null)
+        {
+            menuCanvas.overrideSorting = true;
+            menuCanvas.sortingOrder = ContextMenuSortingOrder;
+        }
 
         RectTransform panelRect = GetObject((int)Gameobjects.Panel)?.GetComponent<RectTransform>();
         if (panelRect != null)

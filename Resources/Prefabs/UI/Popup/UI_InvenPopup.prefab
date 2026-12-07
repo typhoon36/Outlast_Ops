@@ -23745,7 +23745,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::UI_GridContainer
   _cols: 10
   _rows: 4
-  _cellSize: 64
+  _cellSize: 128
   _cellSpacing: 2
   _cellImagePrefab: {fileID: 171594256474448856, guid: 713f0e1fa31c9c447a6d5ea567d11508, type: 3}
   _gridItemPrefab: {fileID: 3007325392210387421, guid: cbf1077c007e8f848b506c7d69d52bf3, type: 3}

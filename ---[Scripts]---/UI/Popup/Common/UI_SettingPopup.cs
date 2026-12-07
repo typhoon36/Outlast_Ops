@@ -268,7 +268,7 @@ public class UI_SettingPopup : UI_Popup
         List<string> options = new List<string>();
         foreach (var resolution in resolutions)
         {
-            options.Add($"{resolution.width} x {resolution.height} ({resolution.refreshRateRatio.value:0}Hz)");
+            options.Add($"{resolution.width} x {resolution.height}");
         }
 
         _resolutionDropdown.ClearOptions();
@@ -414,8 +414,9 @@ public class UI_SettingPopup : UI_Popup
     #region ── 저장 / 되돌리기 ─────────────────────────────
 
     void OnInvertYChanged(bool v) => _setting.SetInvertY(v);
-    void OnFullscreenChanged(bool v) => _setting.SetFullscreen(v);
-    void OnResolutionChanged(int index) => _setting.SetResolutionIndex(index);
+    // 해상도/전체화면은 값 변경 즉시 실제 화면에 반영한다. (저장은 SaveButton, 되돌리기는 RevertButton)
+    void OnFullscreenChanged(bool v) { _setting.SetFullscreen(v); _setting.ApplyResolution(); }
+    void OnResolutionChanged(int index) { _setting.SetResolutionIndex(index); _setting.ApplyResolution(); }
     void OnQualityChanged(int index) => _setting.SetQualityLevel(index);
 
     // 게임 탭: 값 변경 즉시 HUD에 미리 반영(저장은 SaveButton)

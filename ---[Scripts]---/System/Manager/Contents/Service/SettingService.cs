@@ -22,7 +22,9 @@ public class SettingService
     const string KeyUIVolume = "Setting_UIVolume";
     const string KeyMusicVolume = "Setting_MusicVolume";
     const string KeyQualityLevel = "Setting_QualityLevel";
-    const string KeyResolutionIndex = "Setting_ResolutionIndex";
+    // 해상도는 기기마다 목록/순서가 달라 인덱스 대신 가로x세로 값으로 저장한다. (예전 인덱스 키는 더 이상 쓰지 않음)
+    const string KeyResolutionWidth = "Setting_ResolutionWidth";
+    const string KeyResolutionHeight = "Setting_ResolutionHeight";
     const string KeyFullscreen = "Setting_Fullscreen";
     const string KeyMouseSensitivity = "Setting_MouseSensitivity";
     const string KeyInvertY = "Setting_InvertY";
@@ -78,13 +80,41 @@ public class SettingService
         if (_audioMixer.IsNull())
             Debug.LogWarning($"[SettingService] AudioMixer를 찾지 못했습니다 (Resources/{AudioMixerResourcePath}.mixer). UI/음악 음량은 저장만 되고 실제 소리에는 반영되지 않습니다.");
 
-        _availableResolutions = Screen.resolutions;
+        _availableResolutions = BuildUniqueResolutions(Screen.resolutions);
 
         Load();
         Apply();
     }
 
     public void SetAudioMixer(AudioMixer mixer) => _audioMixer = mixer;
+
+    /// <summary>
+    /// Screen.resolutions는 같은 가로x세로가 주사율별로 여러 번 나온다. 창 모드/전체화면(창) 모드에서는
+    /// 주사율을 바꿀 수 없어 항목을 골라도 아무 변화가 없으므로, 가로x세로당 주사율이 가장 높은 1개만 남긴다.
+    /// </summary>
+    static Resolution[] BuildUniqueResolutions(Resolution[] source)
+    {
+        var best = new System.Collections.Generic.Dictionary<long, Resolution>();
+        var order = new System.Collections.Generic.List<long>();
+
+        foreach (Resolution r in source)
+        {
+            long key = ((long)r.width << 32) | (uint)r.height;
+            if (!best.TryGetValue(key, out Resolution current))
+            {
+                best[key] = r;
+                order.Add(key);
+            }
+            else if (r.refreshRateRatio.value > current.refreshRateRatio.value)
+            {
+                best[key] = r;
+            }
+        }
+
+        var result = new Resolution[order.Count];
+        for (int i = 0; i < order.Count; i++) result[i] = best[order[i]];
+        return result;
+    }
 
     // ── 값 세팅 (UI에서 호출, 아직 적용/저장은 안 함) ─────────────────────────────
     public void SetMasterVolume(int value) => MasterVolume = Mathf.Clamp(value, 0, 100);
@@ -156,15 +186,26 @@ public class SettingService
     void ApplyGraphics()
     {
         QualitySettings.SetQualityLevel(QualityLevel, true);
+        ApplyResolution();
+    }
+
+    /// <summary>
+    /// 선택한 해상도/전체화면 설정을 실제 화면에 적용한다. (드롭다운/토글 변경 시 즉시 호출, 저장은 Save에서)
+    /// - 전체화면은 FullScreenWindow(테두리 없는 창)로 고정한다. bool 오버로드는 데스크톱에서 모드가 불명확하다.
+    /// - Unity는 변경을 현재 프레임 끝에 적용하며, 에디터에서는 Game 뷰 해상도에만 영향을 준다.
+    /// </summary>
+    public void ApplyResolution()
+    {
+        FullScreenMode mode = Fullscreen ? FullScreenMode.FullScreenWindow : FullScreenMode.Windowed;
 
         if (_availableResolutions != null && _availableResolutions.Length > 0)
         {
-            Resolution r = _availableResolutions[ResolutionIndex];
-            Screen.SetResolution(r.width, r.height, Fullscreen);
+            Resolution r = _availableResolutions[Mathf.Clamp(ResolutionIndex, 0, _availableResolutions.Length - 1)];
+            Screen.SetResolution(r.width, r.height, mode);
         }
         else
         {
-            Screen.fullScreen = Fullscreen;
+            Screen.fullScreenMode = mode;
         }
     }
 
@@ -175,7 +216,12 @@ public class SettingService
         PlayerPrefs.SetInt(KeyUIVolume, UIVolume);
         PlayerPrefs.SetInt(KeyMusicVolume, MusicVolume);
         PlayerPrefs.SetInt(KeyQualityLevel, QualityLevel);
-        PlayerPrefs.SetInt(KeyResolutionIndex, ResolutionIndex);
+        if (_availableResolutions != null && _availableResolutions.Length > 0)
+        {
+            Resolution r = _availableResolutions[Mathf.Clamp(ResolutionIndex, 0, _availableResolutions.Length - 1)];
+            PlayerPrefs.SetInt(KeyResolutionWidth, r.width);
+            PlayerPrefs.SetInt(KeyResolutionHeight, r.height);
+        }
         PlayerPrefs.SetInt(KeyFullscreen, Fullscreen ? 1 : 0);
         PlayerPrefs.SetFloat(KeyMouseSensitivity, MouseSensitivity);
         PlayerPrefs.SetInt(KeyInvertY, InvertY ? 1 : 0);
@@ -201,17 +247,18 @@ public class SettingService
         ShowHealth = PlayerPrefs.GetInt(KeyShowHealth, 1) == 1;
         Language = (GameLanguage)Mathf.Clamp(PlayerPrefs.GetInt(KeyLanguage, 0), 0, 1);
 
-        // 해상도 목록은 기기마다 다르므로, 저장된 인덱스가 현재 목록 범위를 벗어나면
-        // "현재 실제 화면 해상도"와 가장 가까운 항목을 찾아 보정한다.
-        int savedIndex = PlayerPrefs.GetInt(KeyResolutionIndex, -1);
-        if (savedIndex >= 0 && _availableResolutions != null && savedIndex < _availableResolutions.Length)
+        // 해상도 목록은 기기마다 다르므로 저장된 가로x세로와 "가장 가까운" 항목을 찾는다.
+        // 저장값이 없으면(첫 실행) 현재 실제 화면 해상도를 기준으로 한다.
+        int savedWidth = PlayerPrefs.GetInt(KeyResolutionWidth, 0);
+        int savedHeight = PlayerPrefs.GetInt(KeyResolutionHeight, 0);
+        Resolution target = Screen.currentResolution;
+        if (savedWidth > 0 && savedHeight > 0)
         {
-            ResolutionIndex = savedIndex;
+            target.width = savedWidth;
+            target.height = savedHeight;
         }
-        else
-        {
-            ResolutionIndex = FindClosestResolutionIndex(Screen.currentResolution);
-        }
+
+        ResolutionIndex = FindClosestResolutionIndex(target);
     }
 
     int FindClosestResolutionIndex(Resolution target)

@@ -22,6 +22,25 @@ namespace Scripts.Contents.Controllers.Player.Weapon
         int _syncedCount = -1;
         int _syncedAmmoId = -1;
 
+        /// <summary>
+        /// 리볼버 재장전 애니메이션 이벤트 수신. 이름은 FBX 임포트 설정의 이벤트 함수명(PlayRevolverSound)과
+        /// 정확히 같아야 한다. 매개변수(string)는 이벤트의 Data 값(OpenCylinder/Eject_01/Insert/CloseCylinder 등)이며
+        /// reloadSounds에서 이름에 그 문자열이 포함된 클립을 재생한다.
+        /// </summary>
+        public void PlayRevolverSound(string soundName)
+        {
+            if (string.IsNullOrEmpty(soundName) || reloadSounds == null) return;
+
+            AudioClip clip = reloadSounds.Find(c => c != null && c.name.ToLower().Contains(soundName.ToLower()));
+            if (clip == null)
+            {
+                Debug.LogWarning($"[RevolverController] reloadSounds에 '{soundName}'에 해당하는 클립이 없습니다.", this);
+                return;
+            }
+
+            PlaySound(clip);
+        }
+
         public void RevolverSoundPlay(string soundName)
         {
             if (string.IsNullOrEmpty(soundName)) return;

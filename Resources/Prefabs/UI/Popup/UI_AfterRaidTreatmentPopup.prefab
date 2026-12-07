@@ -2430,7 +2430,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 66ca7167f90e2a4418935c7daa2a9dc1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::UI_AfterRaidTreatmentPopup
-  popupType: 17
+  popupType: 0
   _bodyViews:
   - {fileID: 3610053333092965543}
   - {fileID: 3615941549072451163}
@@ -7432,9 +7432,9 @@ MonoBehaviour:
   m_ChildAlignment: 0
   m_Spacing: 10
   m_ChildForceExpandWidth: 1
-  m_ChildForceExpandHeight: 0
+  m_ChildForceExpandHeight: 1
   m_ChildControlWidth: 1
-  m_ChildControlHeight: 0
+  m_ChildControlHeight: 1
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0

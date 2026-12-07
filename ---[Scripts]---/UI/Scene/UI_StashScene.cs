@@ -42,6 +42,7 @@ namespace Scripts.UI.Scene
 
             if (Managers.UI.CloseTopPopupUI()) return;
 
+            UI_InvenPopup.Instance?.SaveAllToData(); // 그리드 → Managers.Game 딕셔너리 동기화 (보험/저장이 읽기 전에)
             Managers.Game.SaveGame(); // 스태시 변경사항(실린더 장전 등) 보존
             Managers.Scene.LoadScene(Define.Scene.Title);
         }

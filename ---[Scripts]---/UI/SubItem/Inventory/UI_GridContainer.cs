@@ -101,12 +101,14 @@ public class UI_GridContainer : MonoBehaviour, IDropHandler
         if (IsCarriedByPlayer)
         {
             PlayerCarriedContainers.Add(this);
+            Managers.Game?.Inventory?.MarkWeightDirty();   // 활성/비활성 전환은 아이템 이벤트가 없으므로 직접 무효화
         }
     }
 
     void OnDisable()
     {
         PlayerCarriedContainers.Remove(this);
+        Managers.Game?.Inventory?.MarkWeightDirty();
     }
 
     void OnDestroy()

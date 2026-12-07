@@ -52,13 +52,28 @@ public class InventoryWeightTracker
         return total;
     }
 
+    // 무게는 "몸에 지닌" 그리드(주머니/조끼/배낭/보안 컨테이너)만 센다.
+    // PlayerCarriedContainers에는 상점이 스태시 그리드를 등록해 두기 때문에(탄약/열쇠 검색용) 그대로 쓰면
+    // 스태시 아이템 무게가 합산된다. 인벤토리 팝업이 있으면 그 휴대 그리드만 사용한다.
+    static System.Collections.Generic.IEnumerable<UI_GridContainer> GetCarriedGrids()
+    {
+        UI_InvenPopup inven = UI_InvenPopup.Instance;
+        if (inven != null) return inven.GetRaidCarriedGrids();
+
+        return UI_GridContainer.PlayerCarriedContainers;
+    }
+
     /// <summary>플레이어가 들고 있는 모든 그리드(주머니/조끼/배낭 등)의 아이템 무게 합.</summary>
     float SumGridItemWeight()
     {
         float total = 0f;
 
-        foreach (UI_GridContainer container in UI_GridContainer.PlayerCarriedContainers)
+        // 파괴된 그리드(fake null)와 중복 등록된 그리드는 건너뛴다. (같은 아이템이 두 번 합산되는 것 방지)
+        var seen = new System.Collections.Generic.HashSet<UI_GridContainer>();
+        foreach (UI_GridContainer container in GetCarriedGrids())
         {
+            if (container == null || !seen.Add(container)) continue;
+
             foreach (UI_GridItem gi in container.GetPlacedItems())
             {
                 ItemData item = gi.Item;

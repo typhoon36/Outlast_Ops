@@ -18,7 +18,7 @@ namespace Scripts.UI.Scene
             if (scav && !IsScavAvailable())
             {
                 int remainMin = Mathf.CeilToInt(GetScavRemainSec() / 60f);
-                ShowGuide(Loc.Format("스캐브런 쿨다운 중입니다 ({0}분 남음)", remainMin), Color.yellow);
+                ShowGuide(Loc.Format("{0}분 남음", remainMin), Color.yellow);
                 return;
             }
 
@@ -35,14 +35,31 @@ namespace Scripts.UI.Scene
             GetObject((int)Gameobjects.PmcSelectedHighlight)?.SetActive(!_goingAsScav);
             GetObject((int)Gameobjects.ScavSelectedHighlight)?.SetActive(_goingAsScav);
 
-            SetText(Texts.ScavCooldownText, scavAvailable
-                ? Loc.Get("스캐브런 가능")
-                : Loc.Format("쿨다운: {0}분 남음", Mathf.CeilToInt(GetScavRemainSec() / 60f)));
+            RefreshScavCooldownText();
 
 
             SetText(Texts.FactionDescText, _goingAsScav
-                ? Loc.Get("무작위로 배정된 스캐브로 레이드를 시작합니다.")
+                ? Loc.Get("무작위로 배정된 스캐빈저로 레이드를 시작합니다.")
                 : Loc.Get("당신의 메인 캐릭터, 전직 요원으로 레이드를 시작합니다. 어떠한 수를 써서라도 무사히 탈출하십시오."));
+        }
+
+        // 스캐브 쿨타임: 남은 초만 표시하고, 0이 되면 텍스트를 비운다.
+        bool _scavWasAvailable = true;
+
+        void RefreshScavCooldownText()
+        {
+            float remain = GetScavRemainSec();
+            SetText(Texts.ScavCooldownText, remain > 0f ? Mathf.CeilToInt(remain).ToString() : string.Empty);
+        }
+
+        void Update()
+        {
+            RefreshScavCooldownText();
+
+            // 쿨타임이 끝나는 순간 선택 상태/하이라이트를 한 번 갱신한다.
+            bool available = IsScavAvailable();
+            if (available && !_scavWasAvailable) RefreshFactionSelection();
+            _scavWasAvailable = available;
         }
 
         static bool IsScavAvailable()

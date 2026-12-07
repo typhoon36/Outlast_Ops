@@ -215,6 +215,7 @@ public class ScavService
 
         // 풀링된 인벤 팝업의 슬롯/그리드를 새 데이터 기준으로 다시 그린다.
         UI_InvenPopup.Instance?.ReloadFromData();
+        g.Inventory?.MarkWeightDirty();   // 장비/소지품 통째 교체 → 무게 캐시 무효화
     }
 
     /// <summary>
@@ -241,6 +242,14 @@ public class ScavService
                 CollectCarried(g.RigItem, carried);
                 CollectCarried(g.PocketItem, carried);
                 CollectCarried(g.BackpackItem, carried);
+
+                // 착용 중인 무기/방어구도 함께 이관 (PMC 복구로 g.* 가 교체되기 전에 수집해야 한다)
+                CollectEquipped(g.CurrentWeapon, carried);
+                CollectEquipped(g.SecondaryWeapon, carried);
+                CollectEquipped(g.PistolWeapon, carried);
+                if (g.CurrentArmor != null)
+                    foreach (ArmorItemData armor in g.CurrentArmor.Values)
+                        CollectEquipped(armor, carried);
             }
 
             // 2) PMC 데이터 복구
@@ -266,12 +275,22 @@ public class ScavService
 
             // 4) 소지품을 스태시로 이관 (자리 없으면 해당 아이템만 제거)
             if (extracted) MoveCarriedToStash(carried, popup);
+
+            g.Inventory?.MarkWeightDirty();   // 장비/소지품 통째 교체 → 무게 캐시 무효화
         }
 
         float reputationFactor = Mathf.Lerp(1.3f, 0.7f, RepRatio);
 
         _cooldownEndTicks
             = DateTime.UtcNow.AddSeconds(DEFAULT_COOLDOWN_SEC * reputationFactor).Ticks;
+    }
+
+    // 비어있는 슬롯(null / id 0)은 제외하고 착용 장비를 목록에 추가한다.
+    static void CollectEquipped(ItemData item, List<ItemData> into)
+    {
+        if (item == null || item.IsNull() || item.id == 0) return;
+        if (into.Contains(item)) return;
+        into.Add(item);
     }
 
     static void CollectCarried(Dictionary<int, ItemData> bag, List<ItemData> into)

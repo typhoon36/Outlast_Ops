@@ -86,13 +86,20 @@ namespace Scripts.UI.Scene
             RefreshUI();
         }
 
+        // 스태시에서 나갈 때만 그리드 변경을 Managers.Game 데이터에 반영한다.
+        // (스태시가 아닌 씬의 낡은 팝업 그리드로 데이터를 덮어쓰지 않도록 씬을 확인한다)
+        static void SyncStashGridsIfInStash()
+        {
+            bool inStash = Managers.Scene.CurrentScene != null
+                && Managers.Scene.CurrentScene.SceneType == Define.Scene.Stash;
+            if (inStash && UI_InvenPopup.Instance != null) UI_InvenPopup.Instance.SaveAllToData();
+        }
+
         void OnClickMainMenu()
         {
             // 스태시에서 나갈 때만: 그리드 변경(탄약 차감 등)을 데이터에 먼저 반영한 뒤 저장
             // (스태시가 아닌 씬의 낡은 팝업 그리드로 데이터를 덮어쓰지 않도록 씬을 확인한다)
-            bool inStash = Managers.Scene.CurrentScene != null
-                && Managers.Scene.CurrentScene.SceneType == Define.Scene.Stash;
-            if (inStash && UI_InvenPopup.Instance != null) UI_InvenPopup.Instance.SaveAllToData();
+            SyncStashGridsIfInStash();
             Managers.Game.SaveGame();
 
             Managers.Scene.LoadScene(Define.Scene.Title);
@@ -100,11 +107,13 @@ namespace Scripts.UI.Scene
 
         void OnClickCharacter()
         {
+            SyncStashGridsIfInStash();
             Managers.Scene.LoadScene(Define.Scene.Stash);
         }
 
         void OnClickTrader()
         {
+            SyncStashGridsIfInStash();
             Managers.Scene.LoadScene(Define.Scene.TraderList);
         }
 
